@@ -1,0 +1,6 @@
+dependencies:
+  idf:
+    version: ">=5.5.4"
+  kurozz/esp_lcd_rpi_dsi: "^0.2.0"
+  espressif/esp_lvgl_port: "^2.4.0"
+  lvgl/lvgl: "^9.2.0"

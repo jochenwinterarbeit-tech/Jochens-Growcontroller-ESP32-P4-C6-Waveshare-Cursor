@@ -1,0 +1,13 @@
+idf_component_register(
+    SRCS
+        "main.c"
+        "grow_state.c"
+        "grow_ui.c"
+    INCLUDE_DIRS
+        "."
+    REQUIRES
+        esp_lcd_rpi_dsi
+        esp_lvgl_port
+        lvgl
+        esp_timer
+)
