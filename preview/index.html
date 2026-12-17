@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<title>Growpanel</title>
+<style>
+  :root {
+    --bg: #120910;
+    --surface: #1c1220;
+    --elev: #2a1828;
+    --border: #4a2840;
+    --text: #fff6f8;
+    --muted: #d7b0c0;
+    --red: #ff4d6a;
+    --cyan: #2ee6d6;
+    --rose: #ff7a93;
+    --purple: #c084fc;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #070408;
+    color: var(--text);
+    font-family: "Avenir Next", "Segoe UI", sans-serif;
+  }
+  #panel {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    width: 800px;
+    height: 480px;
+    margin-left: -400px;
+    margin-top: -240px;
+    transform-origin: center center;
+    background: var(--bg);
+    overflow: hidden;
+    border-radius: 8px;
+    box-shadow: 0 18px 60px rgba(0, 0, 0, 0.45);
+  }
+  .bar {
+    position: absolute;
+    left: 16px; top: 12px;
+    width: 768px; height: 56px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    gap: 14px;
+  }
+  .brand { font-size: 20px; letter-spacing: 2px; font-weight: 650; }
+  .pill {
+    background: var(--purple);
+    color: var(--bg);
+    border-radius: 16px;
+    padding: 7px 14px;
+    font-size: 14px;
+    font-weight: 650;
+  }
+  .clock { margin-left: auto; color: var(--muted); font-size: 20px; font-variant-numeric: tabular-nums; }
+  .tabs { display: flex; gap: 8px; margin-left: 16px; }
+  .tab {
+    width: 120px; height: 38px;
+    border-radius: 12px;
+    border: 0;
+    background: var(--elev);
+    color: var(--text);
+    font: 650 16px inherit;
+    cursor: pointer;
+  }
+  .tab.on { color: var(--bg); }
+  .page { position: absolute; left: 16px; top: 80px; width: 768px; height: 388px; }
+  .hidden { display: none; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    position: absolute;
+  }
+  .vpd { left: 0; top: 0; width: 276px; height: 326px; padding: 16px; }
+  .kicker { color: var(--muted); font-size: 13px; letter-spacing: 0.4px; }
+  .gauge { width: 206px; height: 150px; margin: 18px auto 0; position: relative; }
+  .gauge svg { width: 206px; height: 170px; }
+  .vpd-num {
+    position: absolute; left: 0; right: 0; top: 58px;
+    text-align: center; font-size: 48px; font-weight: 650; line-height: 1;
+  }
+  .vpd-unit { text-align: center; color: var(--muted); margin-top: 28px; }
+  .zone { text-align: center; font-weight: 700; margin-top: 6px; }
+  .vpd-foot {
+    position: absolute; left: 18px; right: 18px; bottom: 14px;
+    display: flex; justify-content: space-between;
+    color: var(--muted); font-size: 13px;
+  }
+  .tile { width: 232px; height: 156px; padding: 14px 14px 14px 22px; }
+  .tile .accent {
+    position: absolute; left: 10px; top: 16px; bottom: 16px; width: 5px; border-radius: 3px;
+  }
+  .tile h3 { margin: 0; font-size: 13px; font-weight: 650; color: var(--muted); letter-spacing: 0.4px; }
+  .tile .val { margin-top: 10px; font-size: 36px; font-weight: 650; }
+  .tile .sub { margin-top: 2px; font-size: 14px; font-weight: 650; min-height: 18px; }
+  .barline { margin-top: 16px; height: 10px; border-radius: 5px; background: var(--elev); overflow: hidden; }
+  .barline span { display: block; height: 100%; border-radius: 5px; }
+  .qbar { position: absolute; left: 0; top: 340px; width: 768px; display: flex; gap: 12px; }
+  .pillbtn {
+    width: 183px; height: 46px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--elev);
+    color: var(--muted);
+    font: 650 16px inherit;
+    cursor: pointer;
+  }
+  .pillbtn.on { color: var(--bg); }
+  #settings .head { left: 0; top: 0; width: 768px; height: 124px; padding: 16px 18px; }
+  .head-row { display: flex; align-items: center; justify-content: space-between; }
+  .step {
+    width: 40px; height: 32px; border-radius: 16px; border: 0;
+    background: var(--elev); color: var(--text); font: 700 20px inherit; cursor: pointer;
+  }
+  .daybox { display: flex; align-items: center; gap: 10px; }
+  .phases { display: flex; gap: 10px; margin-top: 12px; }
+  .phase {
+    flex: 1; height: 40px; border-radius: 12px; border: 2px solid;
+    background: var(--elev); color: var(--text); font: 650 16px inherit; cursor: pointer;
+  }
+  .phase.on { color: var(--bg); }
+  .target { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
+  .col { top: 136px; width: 376px; height: 252px; padding: 16px 18px; }
+  .slider-row { margin-bottom: 10px; }
+  .slider-row label, .sw-row b { font-size: 16px; font-weight: 650; }
+  .slider-row .top, .sw-row { display: flex; justify-content: space-between; align-items: center; }
+  input[type="range"] { width: 100%; accent-color: var(--purple); margin-top: 6px; }
+  .sw-row { margin: 8px 0 16px; }
+  .sw-row small { display: block; color: var(--muted); font-size: 13px; font-weight: 500; }
+  .switch {
+    width: 62px; height: 32px; border-radius: 16px; border: 0; background: var(--elev);
+    position: relative; cursor: pointer;
+  }
+  .switch i {
+    position: absolute; top: 4px; left: 4px; width: 24px; height: 24px;
+    border-radius: 50%; background: #fff; transition: left 0.15s;
+  }
+  .switch.on i { left: 34px; }
+</style>
+</head>
+<body>
+<div id="panel">
+  <div class="bar">
+    <div class="brand">GROWPANEL</div>
+    <div class="pill" id="stagePill">Vegetation  Tag 24</div>
+    <div class="clock" id="clock">11:25</div>
+    <div class="tabs">
+      <button class="tab on" id="tabKlima" type="button">Klima</button>
+      <button class="tab" id="tabSet" type="button">Einstellen</button>
+    </div>
+  </div>
+
+  <section class="page" id="klima">
+    <div class="card vpd">
+      <div class="kicker">VPD  BLATT-KLIMA</div>
+      <div class="gauge">
+        <svg viewBox="0 0 206 170" id="vpdSvg"></svg>
+        <div class="vpd-num" id="vpdNum">0.98</div>
+      </div>
+      <div class="vpd-unit">kPa</div>
+      <div class="zone" id="vpdZone">OPTIMAL</div>
+      <div class="vpd-foot">
+        <span id="vpdZiel">Ziel 0.80-1.20</span>
+        <span id="co2">CO2 640 ppm</span>
+      </div>
+    </div>
+    <div class="card tile" style="left:290px;top:0" id="tileTemp">
+      <i class="accent"></i><h3>TEMPERATUR</h3>
+      <div class="val" id="tempVal">24.8 C</div>
+      <div class="sub"></div>
+      <div class="barline"><span id="tempBar"></span></div>
+    </div>
+    <div class="card tile" style="left:536px;top:0" id="tileRh">
+      <i class="accent"></i><h3>LUFTFEUCHTE</h3>
+      <div class="val" id="rhVal">62 %</div>
+      <div class="sub"></div>
+      <div class="barline"><span id="rhBar"></span></div>
+    </div>
+    <div class="card tile" style="left:290px;top:170px" id="tileSoil">
+      <i class="accent"></i><h3>SUBSTRAT</h3>
+      <div class="val" id="soilVal">58 %</div>
+      <div class="sub" id="soilSub">Feuchte gut</div>
+      <div class="barline"><span id="soilBar"></span></div>
+    </div>
+    <div class="card tile" style="left:536px;top:170px" id="tileLight">
+      <i class="accent"></i><h3>LICHTZYKLUS</h3>
+      <div class="val" id="lightVal">80 %</div>
+      <div class="sub" id="lightSub">18 / 6 h  AN</div>
+      <div class="barline"><span id="lightBar"></span></div>
+    </div>
+    <div class="qbar">
+      <button class="pillbtn" id="btnLight" type="button">Licht</button>
+      <button class="pillbtn" id="btnExhaust" type="button">Abluft</button>
+      <button class="pillbtn" id="btnFan" type="button">Umluft</button>
+      <button class="pillbtn" id="btnPump" type="button">Giessen</button>
+    </div>
+  </section>
+
+  <section class="page hidden" id="settings">
+    <div class="card head">
+      <div class="head-row">
+        <div class="kicker">EINSTELLUNGEN</div>
+        <div class="daybox">
+          <button class="step" id="dayMinus" type="button">−</button>
+          <span id="dayLbl">Tag 24</span>
+          <button class="step" id="dayPlus" type="button">+</button>
+        </div>
+      </div>
+      <div class="phases" id="phases"></div>
+      <p class="target" id="targetLine"></p>
+    </div>
+    <div class="card col" style="left:0">
+      <div class="slider-row">
+        <div class="top"><label>LED Leistung</label><b id="ledPct" style="color:var(--purple)">80 %</b></div>
+        <input id="led" type="range" min="0" max="100" value="80" />
+      </div>
+      <div class="slider-row">
+        <div class="top"><label>Abluft Drehzahl</label><b id="exPct" style="color:var(--cyan)">55 %</b></div>
+        <input id="ex" type="range" min="0" max="100" value="55" />
+      </div>
+      <div class="slider-row">
+        <div class="top"><label>Display Helligkeit</label><b id="brPct" style="color:var(--purple)">90 %</b></div>
+        <input id="br" type="range" min="20" max="255" value="230" />
+      </div>
+    </div>
+    <div class="card col" style="left:392px">
+      <div class="sw-row"><div><b>Hauptlicht</b><small>LED Panel Kanal 1</small></div><button class="switch" id="swLight" type="button"><i></i></button></div>
+      <div class="sw-row"><div><b>Abluft</b><small>AKF / EC-Luefter</small></div><button class="switch" id="swExhaust" type="button"><i></i></button></div>
+      <div class="sw-row"><div><b>Umluft</b><small>Clip-Ventilator</small></div><button class="switch" id="swFan" type="button"><i></i></button></div>
+      <div class="sw-row"><div><b>Bewaesserung</b><small>Pumpe stoppt bei 82%</small></div><button class="switch" id="swPump" type="button"><i></i></button></div>
+    </div>
+  </section>
+</div>
+<script>
+const stages = [
+  { name: "Keimung", schedule: "18 / 6 h", vpd: [0.45, 0.80], temp: 24.5, rh: 72, color: "#2ee6d6" },
+  { name: "Vegetation", schedule: "18 / 6 h", vpd: [0.80, 1.20], temp: 25, rh: 62, color: "#c084fc" },
+  { name: "Bluete", schedule: "12 / 12 h", vpd: [1.15, 1.55], temp: 24, rh: 48, color: "#ff4d6a" },
+];
+const s = {
+  stage: 1, day: 24, temp: 24.8, rh: 61.5, soil: 58, co2: 640,
+  minute: 11 * 60 + 25, light: 80, lightOn: true, exhaustOn: true,
+  fanOn: true, pumpOn: false, exhaust: 55, bright: 230, page: "klima",
+};
+function svp(t) { return 0.61078 * Math.exp((17.27 * t) / (t + 237.3)); }
+function vpd() {
+  const leaf = s.temp - 1.5;
+  return Math.max(0, svp(leaf) - svp(s.temp) * (s.rh / 100));
+}
+function arc(value, color) {
+  const start = 135 * Math.PI / 180;
+  const sweep = 270 * (Math.min(value, 240) / 240) * Math.PI / 180;
+  const r = 84, cx = 103, cy = 108;
+  const p = (a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  const a0 = p(start), a1 = p(start + 270 * Math.PI / 180);
+  const b1 = p(start + sweep);
+  const big = sweep > Math.PI ? 1 : 0;
+  const track = `M ${a0[0]} ${a0[1]} A ${r} ${r} 0 1 1 ${a1[0]} ${a1[1]}`;
+  const ind = sweep < 0.01 ? "" : `M ${a0[0]} ${a0[1]} A ${r} ${r} 0 ${big} 1 ${b1[0]} ${b1[1]}`;
+  document.getElementById("vpdSvg").innerHTML =
+    `<path d="${track}" fill="none" stroke="#2a1828" stroke-width="18" stroke-linecap="round"/>` +
+    (ind ? `<path d="${ind}" fill="none" stroke="${color}" stroke-width="18" stroke-linecap="round"/>` : "");
+}
+function paintSwitch(id, on, color) {
+  const el = document.getElementById(id);
+  el.classList.toggle("on", on);
+  el.style.background = on ? color : "#2a1828";
+}
+function paintPill(id, on, color) {
+  const el = document.getElementById(id);
+  el.classList.toggle("on", on);
+  el.style.background = on ? color : "#2a1828";
+  el.style.borderColor = on ? color : "#4a2840";
+  el.style.color = on ? "#120910" : "#d7b0c0";
+}
+function render() {
+  const p = stages[s.stage];
+  const kpa = vpd();
+  let zone = "OPTIMAL", zc = p.color;
+  if (kpa < p.vpd[0]) { zone = "ZU FEUCHT"; zc = "#2ee6d6"; }
+  else if (kpa > p.vpd[1]) { zone = "ZU TROCKEN"; zc = "#ff4d6a"; }
+  document.getElementById("stagePill").textContent = `${p.name}  Tag ${s.day}`;
+  document.getElementById("stagePill").style.background = p.color;
+  const hh = String(Math.floor(s.minute / 60)).padStart(2, "0");
+  const mm = String(s.minute % 60).padStart(2, "0");
+  document.getElementById("clock").textContent = `${hh}:${mm}`;
+  document.getElementById("tabKlima").classList.toggle("on", s.page === "klima");
+  document.getElementById("tabSet").classList.toggle("on", s.page === "settings");
+  document.getElementById("tabKlima").style.background = s.page === "klima" ? p.color : "#2a1828";
+  document.getElementById("tabSet").style.background = s.page === "settings" ? p.color : "#2a1828";
+  document.getElementById("tabKlima").style.color = s.page === "klima" ? "#120910" : "#fff6f8";
+  document.getElementById("tabSet").style.color = s.page === "settings" ? "#120910" : "#fff6f8";
+  document.getElementById("klima").classList.toggle("hidden", s.page !== "klima");
+  document.getElementById("settings").classList.toggle("hidden", s.page !== "settings");
+  document.getElementById("vpdNum").textContent = kpa.toFixed(2);
+  document.getElementById("vpdZone").textContent = zone;
+  document.getElementById("vpdZone").style.color = zc;
+  document.getElementById("vpdZiel").textContent = `Ziel ${p.vpd[0].toFixed(2)}-${p.vpd[1].toFixed(2)}`;
+  document.getElementById("co2").textContent = `CO2 ${s.co2} ppm`;
+  arc(Math.round(kpa * 100), zc);
+  const tempPct = Math.max(0, Math.min(100, (s.temp - 15) * 100 / 20));
+  document.getElementById("tempVal").textContent = `${s.temp.toFixed(1)} C`;
+  document.getElementById("tempBar").style.width = tempPct + "%";
+  document.getElementById("tempBar").style.background = "#ff4d6a";
+  document.querySelector("#tileTemp .accent").style.background = "#ff4d6a";
+  document.getElementById("rhVal").textContent = `${Math.round(s.rh)} %`;
+  document.getElementById("rhBar").style.width = Math.round(s.rh) + "%";
+  document.getElementById("rhBar").style.background = "#2ee6d6";
+  document.querySelector("#tileRh .accent").style.background = "#2ee6d6";
+  document.getElementById("soilVal").textContent = `${Math.round(s.soil)} %`;
+  document.getElementById("soilSub").textContent = s.pumpOn ? "Pumpe laeuft..." : (s.soil < 45 ? "Bald giessen" : "Feuchte gut");
+  document.getElementById("soilSub").style.color = "#ff7a93";
+  document.getElementById("soilBar").style.width = Math.round(s.soil) + "%";
+  document.getElementById("soilBar").style.background = "#ff7a93";
+  document.querySelector("#tileSoil .accent").style.background = "#ff7a93";
+  document.getElementById("lightVal").textContent = `${s.lightOn ? s.light : 0} %`;
+  document.getElementById("lightSub").textContent = `${p.schedule}  ${s.lightOn ? "AN" : "NACHT"}`;
+  document.getElementById("lightSub").style.color = "#c084fc";
+  document.getElementById("lightBar").style.width = (s.lightOn ? s.light : 0) + "%";
+  document.getElementById("lightBar").style.background = "#c084fc";
+  document.querySelector("#tileLight .accent").style.background = "#c084fc";
+  paintPill("btnLight", s.lightOn, "#c084fc");
+  paintPill("btnExhaust", s.exhaustOn, "#2ee6d6");
+  paintPill("btnFan", s.fanOn, "#c084fc");
+  paintPill("btnPump", s.pumpOn, "#ff7a93");
+  document.getElementById("dayLbl").textContent = `Tag ${s.day}`;
+  document.getElementById("targetLine").textContent =
+    `Ziel ${p.temp.toFixed(0)} C   ${p.rh.toFixed(0)} %   VPD ${p.vpd[0].toFixed(2)}-${p.vpd[1].toFixed(2)}   ${p.schedule}`;
+  const phases = document.getElementById("phases");
+  phases.innerHTML = stages.map((st, i) =>
+    `<button class="phase${i === s.stage ? " on" : ""}" data-i="${i}" type="button" style="border-color:${st.color};background:${i === s.stage ? st.color : "#2a1828"};color:${i === s.stage ? "#120910" : "#fff6f8"}">${st.name}</button>`
+  ).join("");
+  phases.querySelectorAll("button").forEach((b) => b.onclick = () => {
+    s.stage = Number(b.dataset.i);
+    const st = stages[s.stage];
+    s.temp = st.temp;
+    s.rh = st.rh;
+    render();
+  });
+  document.getElementById("led").value = s.light;
+  document.getElementById("ex").value = s.exhaust;
+  document.getElementById("br").value = s.bright;
+  document.getElementById("ledPct").textContent = `${s.light} %`;
+  document.getElementById("exPct").textContent = `${s.exhaust} %`;
+  document.getElementById("brPct").textContent = `${Math.round(s.bright * 100 / 255)} %`;
+  paintSwitch("swLight", s.lightOn, "#c084fc");
+  paintSwitch("swExhaust", s.exhaustOn, "#2ee6d6");
+  paintSwitch("swFan", s.fanOn, "#c084fc");
+  paintSwitch("swPump", s.pumpOn, "#ff7a93");
+}
+document.getElementById("tabKlima").onclick = () => { s.page = "klima"; render(); };
+document.getElementById("tabSet").onclick = () => { s.page = "settings"; render(); };
+document.getElementById("btnLight").onclick = () => { s.lightOn = !s.lightOn; render(); };
+document.getElementById("btnExhaust").onclick = () => { s.exhaustOn = !s.exhaustOn; render(); };
+document.getElementById("btnFan").onclick = () => { s.fanOn = !s.fanOn; render(); };
+document.getElementById("btnPump").onclick = () => { s.pumpOn = !s.pumpOn; render(); };
+document.getElementById("dayMinus").onclick = () => { s.day = Math.max(1, s.day - 1); render(); };
+document.getElementById("dayPlus").onclick = () => { s.day = Math.min(120, s.day + 1); render(); };
+document.getElementById("led").oninput = (e) => { s.light = Number(e.target.value); s.lightOn = s.light > 0; render(); };
+document.getElementById("ex").oninput = (e) => { s.exhaust = Number(e.target.value); s.exhaustOn = s.exhaust > 0; render(); };
+document.getElementById("br").oninput = (e) => { s.bright = Number(e.target.value); render(); };
+["swLight", "swExhaust", "swFan", "swPump"].forEach((id, i) => {
+  document.getElementById(id).onclick = () => {
+    const key = ["lightOn", "exhaustOn", "fanOn", "pumpOn"][i];
+    s[key] = !s[key];
+    render();
+  };
+});
+let tick = 0;
+setInterval(() => {
+  tick += 1;
+  const p = stages[s.stage];
+  const t = tick;
+  let bias = s.lightOn ? 0.4 * (s.light / 100) : -1.8;
+  if (s.exhaustOn) bias -= 0.5 * (s.exhaust / 100);
+  const targetT = p.temp + bias + 0.45 * Math.sin(t * 0.17);
+  const targetH = p.rh + (s.exhaustOn ? -2 : 4) + 1.8 * Math.cos(t * 0.13);
+  s.temp += (targetT - s.temp) * 0.18;
+  s.rh += (targetH - s.rh) * 0.18;
+  s.rh = Math.max(20, Math.min(95, s.rh));
+  if (s.pumpOn) {
+    s.soil += 0.9;
+    if (s.soil >= 82) { s.soil = 82; s.pumpOn = false; }
+  } else {
+    s.soil = Math.max(38, s.soil - 0.015);
+  }
+  s.co2 = Math.round(580 + (s.lightOn ? 80 : 140) + 28 * Math.sin(t * 0.09));
+  s.minute = (s.minute + 1) % 1440;
+  render();
+}, 1000);
+function fit() {
+  const scale = Math.min(window.innerWidth / 840, window.innerHeight / 520, 1.6);
+  document.getElementById("panel").style.transform = "scale(" + scale + ")";
+}
+window.addEventListener("resize", fit);
+fit();
+render();
+</script>
+</body>
+</html>
