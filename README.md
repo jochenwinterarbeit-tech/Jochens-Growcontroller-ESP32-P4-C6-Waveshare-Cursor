@@ -5,3 +5,5 @@ Hey folks, I came up with a project and thought I'd start a grow controller on a
 A color dashboard for a Waveshare ESP32-P4 with ESP32-C6 and a Hosyond 5-inch 800×480 MIPI-DSI touch display. The overview shows VPD, temperature, humidity, substrate moisture, and the light cycle. The settings page covers the grow day, the stage, LED power, exhaust speed, display brightness, and the light, exhaust, circulation, and watering switches.
 
 Open `preview/index.html` in a browser to see the same layout on a computer. The firmware targets ESP-IDF 5.5 and the Waveshare ESP32-P4-WIFI6-DEV-KIT.
+
+Improvement ideas and color theme changes are welcome. Feel free to tinker on this together here. That would make me happy.
