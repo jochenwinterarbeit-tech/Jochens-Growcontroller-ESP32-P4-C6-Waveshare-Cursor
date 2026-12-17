@@ -525,7 +525,7 @@ static void build_dashboard_page(lv_obj_t *root)
     s_ui.quick_light_btn   = create_quick_pill(qbar, 0 * (bw + bg), bw, "Licht", 0);
     s_ui.quick_exhaust_btn = create_quick_pill(qbar, 1 * (bw + bg), bw, "Abluft", 1);
     s_ui.quick_fan_btn     = create_quick_pill(qbar, 2 * (bw + bg), bw, "Umluft", 2);
-    s_ui.quick_pump_btn    = create_quick_pill(qbar, 3 * (bw + bg), bw, "Giessen", 3);
+    s_ui.quick_pump_btn    = create_quick_pill(qbar, 3 * (bw + bg), bw, "Bewaesserung", 3);
 }
 
 static lv_obj_t *create_step_button(lv_obj_t *parent, int32_t x, const char *label, int delta)
