@@ -12,7 +12,7 @@ static const grow_stage_profile_t k_stage_profiles[GROW_STAGE_COUNT] = {
         .vpd_max_kpa    = 0.80f,
         .target_temp_c  = 24.5f,
         .target_rh_pct  = 72.0f,
-        .accent_hex     = 0x2DD4BF,
+        .accent_hex     = 0x2EE6D6,
     },
     [GROW_STAGE_VEG] = {
         .name           = "Vegetation",
@@ -22,7 +22,7 @@ static const grow_stage_profile_t k_stage_profiles[GROW_STAGE_COUNT] = {
         .vpd_max_kpa    = 1.20f,
         .target_temp_c  = 25.0f,
         .target_rh_pct  = 62.0f,
-        .accent_hex     = 0x2EE67B,
+        .accent_hex     = 0xC084FC,
     },
     [GROW_STAGE_FLOWER] = {
         .name           = "Bluete",
@@ -32,7 +32,7 @@ static const grow_stage_profile_t k_stage_profiles[GROW_STAGE_COUNT] = {
         .vpd_max_kpa    = 1.55f,
         .target_temp_c  = 24.0f,
         .target_rh_pct  = 48.0f,
-        .accent_hex     = 0xC084FC,
+        .accent_hex     = 0xFF4D6A,
     },
 };
 
@@ -86,6 +86,18 @@ void grow_state_init(grow_state_t *s)
     s->exhaust_pct        = 55;
     s->display_brightness = 230;
     s->vpd_kpa            = grow_calc_vpd_kpa(s->temp_c, s->humidity_pct, -1.5f);
+}
+
+void grow_state_adjust_day(grow_state_t *s, int delta)
+{
+    int day = (int)s->day_in_stage + delta;
+    if (day < 1) {
+        day = 1;
+    }
+    if (day > 120) {
+        day = 120;
+    }
+    s->day_in_stage = (uint16_t)day;
 }
 
 void grow_state_set_stage(grow_state_t *s, grow_stage_t stage)

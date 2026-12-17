@@ -59,6 +59,7 @@ typedef struct {
 void grow_state_init(grow_state_t *s);
 void grow_state_step_demo(grow_state_t *s, uint32_t tick_ms);
 void grow_state_set_stage(grow_state_t *s, grow_stage_t stage);
+void grow_state_adjust_day(grow_state_t *s, int delta);
 
 const grow_stage_profile_t *grow_stage_profile(grow_stage_t stage);
 float grow_calc_vpd_kpa(float temp_c, float rh_pct, float leaf_offset_c);

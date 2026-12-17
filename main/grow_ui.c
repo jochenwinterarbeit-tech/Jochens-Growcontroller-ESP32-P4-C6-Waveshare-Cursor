@@ -4,22 +4,22 @@
 #include <string.h>
 #include "lvgl.h"
 
-/* Botanical dark palette tuned for an 800x480 IPS RGB888 display */
-#define COL_BG_DEEP      lv_color_hex(0x0B1512)
-#define COL_BG_SURFACE   lv_color_hex(0x13221D)
-#define COL_BG_ELEVATED  lv_color_hex(0x1B3029)
-#define COL_BORDER       lv_color_hex(0x28473D)
-#define COL_TEXT_MAIN    lv_color_hex(0xF1F7F4)
-#define COL_TEXT_MUTED   lv_color_hex(0x8FAEA2)
+/* Same overview layout, recolored in red, turquoise and purple. */
+#define COL_BG_DEEP      lv_color_hex(0x120910)
+#define COL_BG_SURFACE   lv_color_hex(0x1C1220)
+#define COL_BG_ELEVATED  lv_color_hex(0x2A1828)
+#define COL_BORDER       lv_color_hex(0x4A2840)
+#define COL_TEXT_MAIN    lv_color_hex(0xFFF6F8)
+#define COL_TEXT_MUTED   lv_color_hex(0xD7B0C0)
 
-#define COL_TEMP_CORAL   lv_color_hex(0xFF7849)
-#define COL_RH_CYAN      lv_color_hex(0x38BDF8)
-#define COL_SOIL_TEAL    lv_color_hex(0x2DD4BF)
-#define COL_LIGHT_AMBER  lv_color_hex(0xFBBF24)
-#define COL_VPD_OK       lv_color_hex(0x2EE67B)
-#define COL_VPD_LOW      lv_color_hex(0x38BDF8)
-#define COL_VPD_HIGH     lv_color_hex(0xFB7185)
-#define COL_FLOWER_PLUM  lv_color_hex(0xC084FC)
+#define COL_TEMP_CORAL   lv_color_hex(0xFF4D6A)
+#define COL_RH_CYAN      lv_color_hex(0x2EE6D6)
+#define COL_SOIL_TEAL    lv_color_hex(0xFF7A93)
+#define COL_LIGHT_AMBER  lv_color_hex(0xC084FC)
+#define COL_VPD_OK       lv_color_hex(0xC084FC)
+#define COL_VPD_LOW      lv_color_hex(0x2EE6D6)
+#define COL_VPD_HIGH     lv_color_hex(0xFF4D6A)
+#define COL_FLOWER_PLUM  lv_color_hex(0xFF4D6A)
 
 typedef enum {
     PAGE_DASHBOARD = 0,
@@ -70,6 +70,8 @@ typedef struct {
     lv_obj_t *quick_pump_btn;
 
     /* Controls page */
+    lv_obj_t *day_lbl;
+    lv_obj_t *target_lbl;
     lv_obj_t *stage_btns[GROW_STAGE_COUNT];
     lv_obj_t *light_slider;
     lv_obj_t *light_slider_lbl;
@@ -84,6 +86,7 @@ typedef struct {
 } grow_ui_t;
 
 static grow_ui_t s_ui;
+static bool s_updating;
 
 static void style_card(lv_obj_t *obj, lv_color_t border_col)
 {
@@ -158,8 +161,18 @@ static void on_stage_click(lv_event_t *e)
     grow_ui_refresh();
 }
 
+static void on_day_step(lv_event_t *e)
+{
+    int delta = (int)(intptr_t)lv_event_get_user_data(e);
+    grow_state_adjust_day(s_ui.state, delta);
+    grow_ui_refresh();
+}
+
 static void on_switch_changed(lv_event_t *e)
 {
+    if (s_updating) {
+        return;
+    }
     lv_obj_t *sw = lv_event_get_target(e);
     bool checked = lv_obj_has_state(sw, LV_STATE_CHECKED);
     uintptr_t idx = (uintptr_t)lv_event_get_user_data(e);
@@ -177,6 +190,9 @@ static void on_switch_changed(lv_event_t *e)
 
 static void on_light_slider(lv_event_t *e)
 {
+    if (s_updating) {
+        return;
+    }
     int32_t v = lv_slider_get_value(lv_event_get_target(e));
     s_ui.state->light_intensity = (uint8_t)v;
     s_ui.state->light_on = (v > 0);
@@ -185,6 +201,9 @@ static void on_light_slider(lv_event_t *e)
 
 static void on_exhaust_slider(lv_event_t *e)
 {
+    if (s_updating) {
+        return;
+    }
     int32_t v = lv_slider_get_value(lv_event_get_target(e));
     s_ui.state->exhaust_pct = (uint8_t)v;
     s_ui.state->exhaust_on = (v > 0);
@@ -193,6 +212,9 @@ static void on_exhaust_slider(lv_event_t *e)
 
 static void on_bright_slider(lv_event_t *e)
 {
+    if (s_updating) {
+        return;
+    }
     int32_t v = lv_slider_get_value(lv_event_get_target(e));
     s_ui.state->display_brightness = (uint8_t)v;
     if (s_ui.on_brightness) {
@@ -399,7 +421,7 @@ static void build_top_bar(lv_obj_t *root)
     lv_obj_add_event_cb(s_ui.nav_ctrl_btn, on_nav_click, LV_EVENT_CLICKED,
                         (void *)(uintptr_t)PAGE_CONTROLS);
     lv_obj_t *l2 = lv_label_create(s_ui.nav_ctrl_btn);
-    lv_label_set_text(l2, "Steuerung");
+    lv_label_set_text(l2, "Einstellen");
     lv_obj_set_style_text_font(l2, &lv_font_montserrat_16, 0);
     lv_obj_center(l2);
 }
@@ -506,6 +528,24 @@ static void build_dashboard_page(lv_obj_t *root)
     s_ui.quick_pump_btn    = create_quick_pill(qbar, 3 * (bw + bg), bw, "Giessen", 3);
 }
 
+static lv_obj_t *create_step_button(lv_obj_t *parent, int32_t x, const char *label, int delta)
+{
+    lv_obj_t *btn = lv_button_create(parent);
+    lv_obj_set_pos(btn, x, -4);
+    lv_obj_set_size(btn, 40, 32);
+    lv_obj_set_style_radius(btn, 16, 0);
+    lv_obj_set_style_bg_color(btn, COL_BG_ELEVATED, 0);
+    lv_obj_set_style_text_color(btn, COL_TEXT_MAIN, 0);
+    lv_obj_set_style_shadow_width(btn, 0, 0);
+    lv_obj_add_event_cb(btn, on_day_step, LV_EVENT_CLICKED, (void *)(intptr_t)delta);
+
+    lv_obj_t *lbl = lv_label_create(btn);
+    lv_label_set_text(lbl, label);
+    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_20, 0);
+    lv_obj_center(lbl);
+    return btn;
+}
+
 static void build_controls_page(lv_obj_t *root)
 {
     lv_obj_t *page = lv_obj_create(root);
@@ -517,69 +557,73 @@ static void build_controls_page(lv_obj_t *root)
     lv_obj_clear_flag(page, LV_OBJ_FLAG_SCROLLABLE);
     s_ui.page_ctrl = page;
 
-    /* Stage selector card */
     lv_obj_t *stage_card = lv_obj_create(page);
     lv_obj_set_pos(stage_card, 0, 0);
-    lv_obj_set_size(stage_card, 768, 92);
+    lv_obj_set_size(stage_card, 768, 124);
     style_card(stage_card, COL_BORDER);
 
     lv_obj_t *st_lbl = lv_label_create(stage_card);
-    lv_label_set_text(st_lbl, "GROW-PHASE & FARBPROFIL");
-    lv_obj_set_pos(st_lbl, 4, -2);
+    lv_label_set_text(st_lbl, "EINSTELLUNGEN");
+    lv_obj_set_pos(st_lbl, 4, 2);
     lv_obj_set_style_text_font(st_lbl, &lv_font_montserrat_14, 0);
     lv_obj_set_style_text_color(st_lbl, COL_TEXT_MUTED, 0);
+
+    create_step_button(stage_card, 520, "-", -1);
+    s_ui.day_lbl = lv_label_create(stage_card);
+    lv_obj_set_pos(s_ui.day_lbl, 568, 2);
+    lv_obj_set_style_text_font(s_ui.day_lbl, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(s_ui.day_lbl, COL_TEXT_MAIN, 0);
+    create_step_button(stage_card, 660, "+", 1);
 
     for (int i = 0; i < GROW_STAGE_COUNT; i++) {
         const grow_stage_profile_t *p = grow_stage_profile((grow_stage_t)i);
         lv_obj_t *btn = lv_button_create(stage_card);
-        lv_obj_set_pos(btn, 4 + i * 246, 22);
-        lv_obj_set_size(btn, 236, 44);
+        lv_obj_set_pos(btn, 4 + i * 246, 32);
+        lv_obj_set_size(btn, 236, 40);
         lv_obj_set_style_radius(btn, 12, 0);
         lv_obj_set_style_border_width(btn, 2, 0);
         lv_obj_set_style_shadow_width(btn, 0, 0);
-        lv_obj_add_event_cb(btn, on_stage_click, LV_EVENT_CLICKED,
-                            (void *)(uintptr_t)i);
+        lv_obj_add_event_cb(btn, on_stage_click, LV_EVENT_CLICKED, (void *)(uintptr_t)i);
 
-        char txt[48];
-        snprintf(txt, sizeof(txt), "%s (%s)", p->name, p->schedule_label);
         lv_obj_t *lbl = lv_label_create(btn);
-        lv_label_set_text(lbl, txt);
+        lv_label_set_text(lbl, p->name);
         lv_obj_set_style_text_font(lbl, &lv_font_montserrat_16, 0);
         lv_obj_center(lbl);
         s_ui.stage_btns[i] = btn;
     }
 
-    /* Left card: dimmers & panel brightness */
+    s_ui.target_lbl = lv_label_create(stage_card);
+    lv_obj_set_pos(s_ui.target_lbl, 4, 78);
+    lv_obj_set_style_text_font(s_ui.target_lbl, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(s_ui.target_lbl, COL_TEXT_MUTED, 0);
+
     lv_obj_t *dim_card = lv_obj_create(page);
-    lv_obj_set_pos(dim_card, 0, 106);
-    lv_obj_set_size(dim_card, 376, 282);
+    lv_obj_set_pos(dim_card, 0, 136);
+    lv_obj_set_size(dim_card, 376, 252);
     style_card(dim_card, COL_BORDER);
 
-    s_ui.light_slider = create_slider_row(dim_card, 4, "LED Leistung",
+    s_ui.light_slider = create_slider_row(dim_card, 0, "LED Leistung",
                                           COL_LIGHT_AMBER, 0, 100,
                                           on_light_slider, &s_ui.light_slider_lbl);
-
-    s_ui.exhaust_slider = create_slider_row(dim_card, 92, "Abluft Drehzahl",
+    s_ui.exhaust_slider = create_slider_row(dim_card, 68, "Abluft Drehzahl",
                                             COL_RH_CYAN, 0, 100,
                                             on_exhaust_slider, &s_ui.exhaust_slider_lbl);
-
-    s_ui.bright_slider = create_slider_row(dim_card, 180, "Display Helligkeit",
+    s_ui.bright_slider = create_slider_row(dim_card, 136, "Display Helligkeit",
                                            COL_VPD_OK, 20, 255,
                                            on_bright_slider, &s_ui.bright_slider_lbl);
 
-    /* Right card: relays / outputs */
     lv_obj_t *sw_card = lv_obj_create(page);
-    lv_obj_set_pos(sw_card, 392, 106);
-    lv_obj_set_size(sw_card, 376, 282);
+    lv_obj_set_pos(sw_card, 392, 136);
+    lv_obj_set_size(sw_card, 376, 252);
     style_card(sw_card, COL_BORDER);
 
-    s_ui.sw_light   = create_switch_row(sw_card, 2,   "Hauptlicht",  "LED Panel Kanal 1",
+    s_ui.sw_light   = create_switch_row(sw_card, 0,   "Hauptlicht",  "LED Panel Kanal 1",
                                         COL_LIGHT_AMBER, 0);
-    s_ui.sw_exhaust = create_switch_row(sw_card, 66,  "Abluft",      "AKF / EC-Luefter",
+    s_ui.sw_exhaust = create_switch_row(sw_card, 52,  "Abluft",      "AKF / EC-Luefter",
                                         COL_RH_CYAN, 1);
-    s_ui.sw_fan     = create_switch_row(sw_card, 130, "Umluft",      "Clip-Ventilator",
+    s_ui.sw_fan     = create_switch_row(sw_card, 104, "Umluft",      "Clip-Ventilator",
                                         COL_VPD_OK, 2);
-    s_ui.sw_pump    = create_switch_row(sw_card, 194, "Bewaesserung","Pumpe (auto-stopp 82%)",
+    s_ui.sw_pump    = create_switch_row(sw_card, 156, "Bewaesserung","Pumpe stoppt bei 82%",
                                         COL_SOIL_TEAL, 3);
 }
 
@@ -605,6 +649,11 @@ void grow_ui_init(const grow_ui_config_t *cfg)
 
 void grow_ui_refresh(void)
 {
+    if (s_updating) {
+        return;
+    }
+    s_updating = true;
+
     const grow_state_t *s = s_ui.state;
     const grow_stage_profile_t *p = grow_stage_profile(s->stage);
     lv_color_t stage_col = lv_color_hex(p->accent_hex);
@@ -722,4 +771,13 @@ void grow_ui_refresh(void)
 
     if (s->pump_on)     lv_obj_add_state(s_ui.sw_pump, LV_STATE_CHECKED);
     else                lv_obj_clear_state(s_ui.sw_pump, LV_STATE_CHECKED);
+
+    snprintf(buf, sizeof(buf), "Tag %u", (unsigned)s->day_in_stage);
+    lv_label_set_text(s_ui.day_lbl, buf);
+    snprintf(buf, sizeof(buf), "Ziel %.0f C   %.0f %%   VPD %.2f-%.2f   %s",
+             (double)p->target_temp_c, (double)p->target_rh_pct,
+             (double)p->vpd_min_kpa, (double)p->vpd_max_kpa, p->schedule_label);
+    lv_label_set_text(s_ui.target_lbl, buf);
+
+    s_updating = false;
 }
