@@ -83,10 +83,74 @@ typedef struct {
     lv_obj_t *sw_exhaust;
     lv_obj_t *sw_fan;
     lv_obj_t *sw_pump;
+    lv_obj_t *sw_light_sub;
+    lv_obj_t *sw_exhaust_sub;
+    lv_obj_t *sw_fan_sub;
+    lv_obj_t *pump_sub_lbl;
+    lv_obj_t *spark_light;
+    lv_obj_t *spark_exhaust;
+    lv_obj_t *spark_bright;
+    lv_point_t spark_light_pts[32];
+    lv_point_t spark_exhaust_pts[32];
+    lv_point_t spark_bright_pts[32];
+    lv_obj_t *sub_switches_btn;
+    lv_obj_t *sub_interval_btn;
+    lv_obj_t *switch_box;
+    lv_obj_t *interval_box;
+    lv_obj_t *spray_lbl;
+    lv_obj_t *pause_lbl;
+    lv_obj_t *interval_status_lbl;
+    lv_obj_t *sub_ai_btn;
+    lv_obj_t *ai_box;
+    lv_obj_t *sw_ai;
+    lv_obj_t *ai_status_lbl;
+    lv_obj_t *vpd_hdr;
+    uint8_t ctrl_tab;
 } grow_ui_t;
 
 static grow_ui_t s_ui;
 static bool s_updating;
+
+static lv_obj_t *make_sparkline(lv_obj_t *parent, int32_t y, lv_color_t color, lv_point_t *pts)
+{
+    pts[0].x = 0;
+    pts[0].y = 12;
+    pts[1].x = 300;
+    pts[1].y = 12;
+    lv_obj_t *line = lv_line_create(parent);
+    lv_line_set_points(line, pts, 2);
+    lv_obj_set_pos(line, 4, y);
+    lv_obj_set_style_line_width(line, 2, 0);
+    lv_obj_set_style_line_color(line, color, 0);
+    lv_obj_set_style_line_rounded(line, true, 0);
+    return line;
+}
+
+static void load_sparkline(lv_obj_t *line, lv_point_t *pts, const uint8_t *hist,
+                           uint8_t n, uint8_t head)
+{
+    uint8_t count = n < 2 ? 2 : n;
+    for (uint8_t k = 0; k < count; k++) {
+        uint8_t v = 0;
+        if (n > 0) {
+            uint8_t src = (uint8_t)((head + 32 - n + k) % 32);
+            v = hist[src];
+        }
+        pts[k].x = (int32_t)k * 300 / (int32_t)(count - 1);
+        pts[k].y = 12 - (int32_t)v * 12 / 100;
+    }
+    lv_line_set_points(line, pts, count);
+}
+
+static void fmt_runtime(char *buf, size_t n, uint32_t sec)
+{
+    uint32_t mins = sec / 60;
+    if (mins < 60) {
+        snprintf(buf, n, "%u:%02u", (unsigned)mins, (unsigned)(sec % 60));
+    } else {
+        snprintf(buf, n, "%uh %um", (unsigned)(mins / 60), (unsigned)(mins % 60));
+    }
+}
 
 static void style_card(lv_obj_t *obj, lv_color_t border_col)
 {
@@ -147,7 +211,7 @@ static void on_quick_toggle(lv_event_t *e)
     case 0: s->light_on    = !s->light_on;    break;
     case 1: s->exhaust_on  = !s->exhaust_on;  break;
     case 2: s->circ_fan_on = !s->circ_fan_on; break;
-    case 3: s->pump_on     = !s->pump_on;     break;
+    case 3: grow_state_set_pump_enabled(s, !s->pump_enabled); break;
     default: break;
     }
     grow_ui_refresh();
@@ -168,6 +232,25 @@ static void on_day_step(lv_event_t *e)
     grow_ui_refresh();
 }
 
+static void on_subtab(lv_event_t *e)
+{
+    s_ui.ctrl_tab = (uint8_t)(uintptr_t)lv_event_get_user_data(e);
+    grow_ui_refresh();
+}
+
+static void on_interval_step(lv_event_t *e)
+{
+    int code = (int)(intptr_t)lv_event_get_user_data(e);
+    if (code == 1 || code == -1) {
+        grow_state_adjust_spray_sec(s_ui.state, code);
+    } else if (code == 2) {
+        grow_state_adjust_pause_min(s_ui.state, 1);
+    } else if (code == -2) {
+        grow_state_adjust_pause_min(s_ui.state, -1);
+    }
+    grow_ui_refresh();
+}
+
 static void on_switch_changed(lv_event_t *e)
 {
     if (s_updating) {
@@ -182,7 +265,8 @@ static void on_switch_changed(lv_event_t *e)
     case 0: s->light_on    = checked; break;
     case 1: s->exhaust_on  = checked; break;
     case 2: s->circ_fan_on = checked; break;
-    case 3: s->pump_on     = checked; break;
+    case 3: grow_state_set_pump_enabled(s, checked); break;
+    case 4: grow_state_set_ai_enabled(s, checked); break;
     default: break;
     }
     grow_ui_refresh();
@@ -205,6 +289,7 @@ static void on_exhaust_slider(lv_event_t *e)
         return;
     }
     int32_t v = lv_slider_get_value(lv_event_get_target(e));
+    s_ui.state->ai_enabled = false;
     s_ui.state->exhaust_pct = (uint8_t)v;
     s_ui.state->exhaust_on = (v > 0);
     grow_ui_refresh();
@@ -333,7 +418,8 @@ static lv_obj_t *create_slider_row(lv_obj_t *parent, int32_t y,
 
 static lv_obj_t *create_switch_row(lv_obj_t *parent, int32_t y,
                                    const char *title, const char *sub,
-                                   lv_color_t accent, uintptr_t idx)
+                                   lv_color_t accent, uintptr_t idx,
+                                   lv_obj_t **out_sub)
 {
     lv_obj_t *lbl = lv_label_create(parent);
     lv_label_set_text(lbl, title);
@@ -346,6 +432,9 @@ static lv_obj_t *create_switch_row(lv_obj_t *parent, int32_t y,
     lv_obj_set_pos(lbl_sub, 4, y + 22);
     lv_obj_set_style_text_font(lbl_sub, &lv_font_montserrat_14, 0);
     lv_obj_set_style_text_color(lbl_sub, COL_TEXT_MUTED, 0);
+    if (out_sub) {
+        *out_sub = lbl_sub;
+    }
 
     lv_obj_t *sw = lv_switch_create(parent);
     lv_obj_set_pos(sw, 266, y + 6);
@@ -443,7 +532,8 @@ static void build_dashboard_page(lv_obj_t *root)
     lv_obj_set_size(vpd_card, 276, 326);
     style_card(vpd_card, COL_BORDER);
 
-    lv_obj_t *vpd_hdr = lv_label_create(vpd_card);
+    s_ui.vpd_hdr = lv_label_create(vpd_card);
+    lv_obj_t *vpd_hdr = s_ui.vpd_hdr;
     lv_label_set_text(vpd_hdr, "VPD  BLATT-KLIMA");
     lv_obj_set_pos(vpd_hdr, 4, 0);
     lv_obj_set_style_text_font(vpd_hdr, &lv_font_montserrat_14, 0);
@@ -611,20 +701,166 @@ static void build_controls_page(lv_obj_t *root)
     s_ui.bright_slider = create_slider_row(dim_card, 136, "Display Helligkeit",
                                            COL_VPD_OK, 20, 255,
                                            on_bright_slider, &s_ui.bright_slider_lbl);
+    s_ui.spark_light = make_sparkline(dim_card, 50, COL_LIGHT_AMBER, s_ui.spark_light_pts);
+    s_ui.spark_exhaust = make_sparkline(dim_card, 118, COL_RH_CYAN, s_ui.spark_exhaust_pts);
+    s_ui.spark_bright = make_sparkline(dim_card, 186, COL_VPD_OK, s_ui.spark_bright_pts);
 
     lv_obj_t *sw_card = lv_obj_create(page);
     lv_obj_set_pos(sw_card, 392, 136);
     lv_obj_set_size(sw_card, 376, 252);
     style_card(sw_card, COL_BORDER);
 
-    s_ui.sw_light   = create_switch_row(sw_card, 0,   "Hauptlicht",  "LED Panel Kanal 1",
-                                        COL_LIGHT_AMBER, 0);
-    s_ui.sw_exhaust = create_switch_row(sw_card, 52,  "Abluft",      "AKF / EC-Luefter",
-                                        COL_RH_CYAN, 1);
-    s_ui.sw_fan     = create_switch_row(sw_card, 104, "Umluft",      "Clip-Ventilator",
-                                        COL_VPD_OK, 2);
-    s_ui.sw_pump    = create_switch_row(sw_card, 156, "Bewaesserung","Pumpe stoppt bei 82%",
-                                        COL_SOIL_TEAL, 3);
+    s_ui.sub_switches_btn = lv_button_create(sw_card);
+    lv_obj_set_pos(s_ui.sub_switches_btn, 0, 0);
+    lv_obj_set_size(s_ui.sub_switches_btn, 100, 32);
+    lv_obj_set_style_radius(s_ui.sub_switches_btn, 10, 0);
+    lv_obj_set_style_shadow_width(s_ui.sub_switches_btn, 0, 0);
+    lv_obj_add_event_cb(s_ui.sub_switches_btn, on_subtab, LV_EVENT_CLICKED, (void *)(uintptr_t)0);
+    lv_obj_t *sub_l = lv_label_create(s_ui.sub_switches_btn);
+    lv_label_set_text(sub_l, "Schalter");
+    lv_obj_set_style_text_font(sub_l, &lv_font_montserrat_14, 0);
+    lv_obj_center(sub_l);
+
+    s_ui.sub_interval_btn = lv_button_create(sw_card);
+    lv_obj_set_pos(s_ui.sub_interval_btn, 106, 0);
+    lv_obj_set_size(s_ui.sub_interval_btn, 148, 32);
+    lv_obj_set_style_radius(s_ui.sub_interval_btn, 10, 0);
+    lv_obj_set_style_shadow_width(s_ui.sub_interval_btn, 0, 0);
+    lv_obj_add_event_cb(s_ui.sub_interval_btn, on_subtab, LV_EVENT_CLICKED, (void *)(uintptr_t)1);
+    lv_obj_t *sub_r = lv_label_create(s_ui.sub_interval_btn);
+    lv_label_set_text(sub_r, "Zeitintervalle");
+    lv_obj_set_style_text_font(sub_r, &lv_font_montserrat_14, 0);
+    lv_obj_center(sub_r);
+
+    s_ui.switch_box = lv_obj_create(sw_card);
+    lv_obj_set_pos(s_ui.switch_box, 0, 40);
+    lv_obj_set_size(s_ui.switch_box, 340, 180);
+    lv_obj_set_style_bg_opa(s_ui.switch_box, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(s_ui.switch_box, 0, 0);
+    lv_obj_set_style_pad_all(s_ui.switch_box, 0, 0);
+    lv_obj_clear_flag(s_ui.switch_box, LV_OBJ_FLAG_SCROLLABLE);
+
+    s_ui.sw_light   = create_switch_row(s_ui.switch_box, 0,  "Hauptlicht", "an 0:00",
+                                        COL_LIGHT_AMBER, 0, &s_ui.sw_light_sub);
+    s_ui.sw_exhaust = create_switch_row(s_ui.switch_box, 44, "Abluft", "an 0:00",
+                                        COL_RH_CYAN, 1, &s_ui.sw_exhaust_sub);
+    s_ui.sw_fan     = create_switch_row(s_ui.switch_box, 88, "Umluft", "an 0:00",
+                                        COL_VPD_OK, 2, &s_ui.sw_fan_sub);
+    s_ui.sw_pump    = create_switch_row(s_ui.switch_box, 132, "Bewaesserung", "5 s an, 5 min aus",
+                                        COL_SOIL_TEAL, 3, &s_ui.pump_sub_lbl);
+
+    s_ui.interval_box = lv_obj_create(sw_card);
+    lv_obj_set_pos(s_ui.interval_box, 0, 40);
+    lv_obj_set_size(s_ui.interval_box, 340, 180);
+    lv_obj_set_style_bg_opa(s_ui.interval_box, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(s_ui.interval_box, 0, 0);
+    lv_obj_set_style_pad_all(s_ui.interval_box, 0, 0);
+    lv_obj_clear_flag(s_ui.interval_box, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *spray_title = lv_label_create(s_ui.interval_box);
+    lv_label_set_text(spray_title, "Spruehen");
+    lv_obj_set_pos(spray_title, 4, 4);
+    lv_obj_set_style_text_font(spray_title, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(spray_title, COL_TEXT_MAIN, 0);
+
+    lv_obj_t *spray_minus = lv_button_create(s_ui.interval_box);
+    lv_obj_set_pos(spray_minus, 150, 0);
+    lv_obj_set_size(spray_minus, 40, 32);
+    lv_obj_set_style_radius(spray_minus, 16, 0);
+    lv_obj_set_style_bg_color(spray_minus, COL_BG_ELEVATED, 0);
+    lv_obj_set_style_shadow_width(spray_minus, 0, 0);
+    lv_obj_add_event_cb(spray_minus, on_interval_step, LV_EVENT_CLICKED, (void *)(intptr_t)-1);
+    lv_obj_t *sm = lv_label_create(spray_minus);
+    lv_label_set_text(sm, "-");
+    lv_obj_set_style_text_font(sm, &lv_font_montserrat_20, 0);
+    lv_obj_center(sm);
+
+    s_ui.spray_lbl = lv_label_create(s_ui.interval_box);
+    lv_obj_set_pos(s_ui.spray_lbl, 198, 6);
+    lv_obj_set_style_text_font(s_ui.spray_lbl, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(s_ui.spray_lbl, COL_SOIL_TEAL, 0);
+
+    lv_obj_t *spray_plus = lv_button_create(s_ui.interval_box);
+    lv_obj_set_pos(spray_plus, 268, 0);
+    lv_obj_set_size(spray_plus, 40, 32);
+    lv_obj_set_style_radius(spray_plus, 16, 0);
+    lv_obj_set_style_bg_color(spray_plus, COL_BG_ELEVATED, 0);
+    lv_obj_set_style_shadow_width(spray_plus, 0, 0);
+    lv_obj_add_event_cb(spray_plus, on_interval_step, LV_EVENT_CLICKED, (void *)(intptr_t)1);
+    lv_obj_t *sp = lv_label_create(spray_plus);
+    lv_label_set_text(sp, "+");
+    lv_obj_set_style_text_font(sp, &lv_font_montserrat_20, 0);
+    lv_obj_center(sp);
+
+    lv_obj_t *pause_title = lv_label_create(s_ui.interval_box);
+    lv_label_set_text(pause_title, "Pause");
+    lv_obj_set_pos(pause_title, 4, 56);
+    lv_obj_set_style_text_font(pause_title, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(pause_title, COL_TEXT_MAIN, 0);
+
+    lv_obj_t *pause_minus = lv_button_create(s_ui.interval_box);
+    lv_obj_set_pos(pause_minus, 150, 52);
+    lv_obj_set_size(pause_minus, 40, 32);
+    lv_obj_set_style_radius(pause_minus, 16, 0);
+    lv_obj_set_style_bg_color(pause_minus, COL_BG_ELEVATED, 0);
+    lv_obj_set_style_shadow_width(pause_minus, 0, 0);
+    lv_obj_add_event_cb(pause_minus, on_interval_step, LV_EVENT_CLICKED, (void *)(intptr_t)-2);
+    lv_obj_t *pm = lv_label_create(pause_minus);
+    lv_label_set_text(pm, "-");
+    lv_obj_set_style_text_font(pm, &lv_font_montserrat_20, 0);
+    lv_obj_center(pm);
+
+    s_ui.pause_lbl = lv_label_create(s_ui.interval_box);
+    lv_obj_set_pos(s_ui.pause_lbl, 198, 58);
+    lv_obj_set_style_text_font(s_ui.pause_lbl, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(s_ui.pause_lbl, COL_SOIL_TEAL, 0);
+
+    lv_obj_t *pause_plus = lv_button_create(s_ui.interval_box);
+    lv_obj_set_pos(pause_plus, 268, 52);
+    lv_obj_set_size(pause_plus, 40, 32);
+    lv_obj_set_style_radius(pause_plus, 16, 0);
+    lv_obj_set_style_bg_color(pause_plus, COL_BG_ELEVATED, 0);
+    lv_obj_set_style_shadow_width(pause_plus, 0, 0);
+    lv_obj_add_event_cb(pause_plus, on_interval_step, LV_EVENT_CLICKED, (void *)(intptr_t)2);
+    lv_obj_t *pp = lv_label_create(pause_plus);
+    lv_label_set_text(pp, "+");
+    lv_obj_set_style_text_font(pp, &lv_font_montserrat_20, 0);
+    lv_obj_center(pp);
+
+    s_ui.interval_status_lbl = lv_label_create(s_ui.interval_box);
+    lv_label_set_text(s_ui.interval_status_lbl, "Hochdruckpumpe");
+    lv_obj_set_pos(s_ui.interval_status_lbl, 4, 112);
+    lv_obj_set_style_text_font(s_ui.interval_status_lbl, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(s_ui.interval_status_lbl, COL_TEXT_MUTED, 0);
+    lv_label_set_long_mode(s_ui.interval_status_lbl, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(s_ui.interval_status_lbl, 320);
+
+    s_ui.sub_ai_btn = lv_button_create(sw_card);
+    lv_obj_set_pos(s_ui.sub_ai_btn, 260, 0);
+    lv_obj_set_size(s_ui.sub_ai_btn, 80, 32);
+    lv_obj_set_style_radius(s_ui.sub_ai_btn, 10, 0);
+    lv_obj_set_style_shadow_width(s_ui.sub_ai_btn, 0, 0);
+    lv_obj_add_event_cb(s_ui.sub_ai_btn, on_subtab, LV_EVENT_CLICKED, (void *)(uintptr_t)2);
+    lv_obj_t *sub_ai = lv_label_create(s_ui.sub_ai_btn);
+    lv_label_set_text(sub_ai, "KI");
+    lv_obj_set_style_text_font(sub_ai, &lv_font_montserrat_14, 0);
+    lv_obj_center(sub_ai);
+
+    s_ui.ai_box = lv_obj_create(sw_card);
+    lv_obj_set_pos(s_ui.ai_box, 0, 40);
+    lv_obj_set_size(s_ui.ai_box, 340, 180);
+    lv_obj_set_style_bg_opa(s_ui.ai_box, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(s_ui.ai_box, 0, 0);
+    lv_obj_set_style_pad_all(s_ui.ai_box, 0, 0);
+    lv_obj_clear_flag(s_ui.ai_box, LV_OBJ_FLAG_SCROLLABLE);
+    s_ui.sw_ai = create_switch_row(s_ui.ai_box, 4, "KI-Modus", "Haelt den Phasen-VPD",
+                                   COL_VPD_OK, 4, NULL);
+    s_ui.ai_status_lbl = lv_label_create(s_ui.ai_box);
+    lv_obj_set_pos(s_ui.ai_status_lbl, 4, 78);
+    lv_obj_set_width(s_ui.ai_status_lbl, 320);
+    lv_label_set_long_mode(s_ui.ai_status_lbl, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_font(s_ui.ai_status_lbl, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(s_ui.ai_status_lbl, COL_TEXT_MUTED, 0);
 }
 
 void grow_ui_init(const grow_ui_config_t *cfg)
@@ -721,9 +957,17 @@ void grow_ui_refresh(void)
     snprintf(buf, sizeof(buf), "%.0f %%", (double)s->soil_moisture_pct);
     lv_label_set_text(s_ui.soil_val_lbl, buf);
     lv_bar_set_value(s_ui.soil_bar, (int32_t)s->soil_moisture_pct, LV_ANIM_OFF);
-    lv_label_set_text(s_ui.soil_sub_lbl,
-                      s->pump_on ? "Pumpe laeuft..."
-                                 : (s->soil_moisture_pct < 45.0f ? "Bald giessen" : "Feuchte gut"));
+    if (s->pump_on) {
+        lv_label_set_text(s_ui.soil_sub_lbl, "Sprueht...");
+    } else if (s->pump_enabled && s->soil_moisture_pct >= 82.0f) {
+        lv_label_set_text(s_ui.soil_sub_lbl, "Pause, voll");
+    } else if (s->pump_enabled) {
+        lv_label_set_text(s_ui.soil_sub_lbl, "Pause");
+    } else if (s->soil_moisture_pct < 45.0f) {
+        lv_label_set_text(s_ui.soil_sub_lbl, "Bald giessen");
+    } else {
+        lv_label_set_text(s_ui.soil_sub_lbl, "Feuchte gut");
+    }
 
     snprintf(buf, sizeof(buf), "%u %%", s->light_on ? (unsigned)s->light_intensity : 0U);
     lv_label_set_text(s_ui.light_val_lbl, buf);
@@ -736,7 +980,7 @@ void grow_ui_refresh(void)
     style_quick_btn(s_ui.quick_light_btn,   s->light_on,    COL_LIGHT_AMBER);
     style_quick_btn(s_ui.quick_exhaust_btn, s->exhaust_on,  COL_RH_CYAN);
     style_quick_btn(s_ui.quick_fan_btn,     s->circ_fan_on, COL_VPD_OK);
-    style_quick_btn(s_ui.quick_pump_btn,    s->pump_on,     COL_SOIL_TEAL);
+    style_quick_btn(s_ui.quick_pump_btn,    s->pump_enabled, COL_SOIL_TEAL);
 
     /* Controls page */
     for (int i = 0; i < GROW_STAGE_COUNT; i++) {
@@ -769,8 +1013,70 @@ void grow_ui_refresh(void)
     if (s->circ_fan_on) lv_obj_add_state(s_ui.sw_fan, LV_STATE_CHECKED);
     else                lv_obj_clear_state(s_ui.sw_fan, LV_STATE_CHECKED);
 
-    if (s->pump_on)     lv_obj_add_state(s_ui.sw_pump, LV_STATE_CHECKED);
-    else                lv_obj_clear_state(s_ui.sw_pump, LV_STATE_CHECKED);
+    if (s->pump_enabled) lv_obj_add_state(s_ui.sw_pump, LV_STATE_CHECKED);
+    else                 lv_obj_clear_state(s_ui.sw_pump, LV_STATE_CHECKED);
+
+    {
+        char rt[16];
+        fmt_runtime(rt, sizeof(rt), s->light_on_s);
+        snprintf(buf, sizeof(buf), "an %s", rt);
+        lv_label_set_text(s_ui.sw_light_sub, buf);
+        fmt_runtime(rt, sizeof(rt), s->exhaust_on_s);
+        snprintf(buf, sizeof(buf), "an %s", rt);
+        lv_label_set_text(s_ui.sw_exhaust_sub, buf);
+        fmt_runtime(rt, sizeof(rt), s->fan_on_s);
+        snprintf(buf, sizeof(buf), "an %s", rt);
+        lv_label_set_text(s_ui.sw_fan_sub, buf);
+        snprintf(buf, sizeof(buf), "%u Stosse, %us",
+                 (unsigned)s->spray_count, (unsigned)s->spray_on_s);
+        lv_label_set_text(s_ui.pump_sub_lbl, buf);
+    }
+    load_sparkline(s_ui.spark_light, s_ui.spark_light_pts, s->hist_light, s->hist_n, s->hist_i);
+    load_sparkline(s_ui.spark_exhaust, s_ui.spark_exhaust_pts, s->hist_exhaust, s->hist_n, s->hist_i);
+    load_sparkline(s_ui.spark_bright, s_ui.spark_bright_pts, s->hist_bright, s->hist_n, s->hist_i);
+
+    lv_obj_t *tabs[3] = { s_ui.sub_switches_btn, s_ui.sub_interval_btn, s_ui.sub_ai_btn };
+    lv_obj_t *panes[3] = { s_ui.switch_box, s_ui.interval_box, s_ui.ai_box };
+    for (int i = 0; i < 3; i++) {
+        bool on = s_ui.ctrl_tab == (uint8_t)i;
+        lv_obj_set_style_bg_color(tabs[i], on ? stage_col : COL_BG_ELEVATED, 0);
+        lv_obj_set_style_text_color(tabs[i], on ? COL_BG_DEEP : COL_TEXT_MAIN, 0);
+        if (on) lv_obj_clear_flag(panes[i], LV_OBJ_FLAG_HIDDEN);
+        else    lv_obj_add_flag(panes[i], LV_OBJ_FLAG_HIDDEN);
+    }
+    snprintf(buf, sizeof(buf), "%u s", (unsigned)s->pump_spray_sec);
+    lv_label_set_text(s_ui.spray_lbl, buf);
+    snprintf(buf, sizeof(buf), "%u min", (unsigned)(s->pump_pause_sec / 60));
+    lv_label_set_text(s_ui.pause_lbl, buf);
+    if (!s->pump_enabled) {
+        snprintf(buf, sizeof(buf), "%u s spruehen, dann %u min aus",
+                 (unsigned)s->pump_spray_sec, (unsigned)(s->pump_pause_sec / 60));
+    } else if (s->soil_moisture_pct >= 82.0f) {
+        snprintf(buf, sizeof(buf), "Stopp bei 82%%, Substrat voll");
+    } else if (s->pump_spraying) {
+        snprintf(buf, sizeof(buf), "Sprueht noch %u s", (unsigned)s->pump_phase_left);
+    } else {
+        unsigned left = s->pump_phase_left;
+        snprintf(buf, sizeof(buf), "Pause noch %u:%02u", left / 60, left % 60);
+    }
+    lv_label_set_text(s_ui.interval_status_lbl, buf);
+
+    if (s->ai_enabled) lv_obj_add_state(s_ui.sw_ai, LV_STATE_CHECKED);
+    else               lv_obj_clear_state(s_ui.sw_ai, LV_STATE_CHECKED);
+    lv_label_set_text(s_ui.vpd_hdr, s->ai_enabled ? "VPD  KI-MODUS" : "VPD  BLATT-KLIMA");
+    {
+        const float goal = (p->vpd_min_kpa + p->vpd_max_kpa) * 0.5f;
+        if (!s->ai_enabled) {
+            snprintf(buf, sizeof(buf), "Ziel %.2f kPa. Schieber beendet KI.", (double)goal);
+        } else if (s->ai_samples < 12) {
+            snprintf(buf, sizeof(buf), "Lernt. Abluft %u %%. %u Korr.",
+                     (unsigned)s->exhaust_pct, (unsigned)s->ai_moves);
+        } else {
+            snprintf(buf, sizeof(buf), "Haelt %.2f. Abluft %u %%. %u Korr.",
+                     (double)goal, (unsigned)s->exhaust_pct, (unsigned)s->ai_moves);
+        }
+        lv_label_set_text(s_ui.ai_status_lbl, buf);
+    }
 
     snprintf(buf, sizeof(buf), "Tag %u", (unsigned)s->day_in_stage);
     lv_label_set_text(s_ui.day_lbl, buf);

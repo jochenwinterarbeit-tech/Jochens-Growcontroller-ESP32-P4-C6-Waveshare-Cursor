@@ -3,27 +3,28 @@
 <head>
 <meta charset="utf-8" />
 <title>Jochens-Growcontroller-ESP32-P4-C6-Waveshare-Cursor</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&display=swap" />
 <style>
   :root {
-    --bg: #120910;
-    --surface: #1c1220;
-    --elev: #2a1828;
-    --border: #4a2840;
-    --text: #fff6f8;
-    --muted: #d7b0c0;
-    --red: #ff4d6a;
-    --cyan: #2ee6d6;
-    --rose: #ff7a93;
-    --purple: #c084fc;
+    --bg: #080a10;
+    --surface: #12151c;
+    --elev: #1a1e28;
+    --border: #2c3342;
+    --text: #eef2f6;
+    --muted: #93a0b3;
+    --yellow: #f0b429;
+    --blue: #7c6cf0;
+    --cyan: #2bbbad;
+    --purple: #ff6d6d;
   }
   * { box-sizing: border-box; }
   html, body {
     margin: 0;
     height: 100%;
     overflow: hidden;
-    background: #070408;
+    background: #020104;
     color: var(--text);
-    font-family: "Avenir Next", "Segoe UI", sans-serif;
+    font-family: Inter, "Avenir Next", "Segoe UI", sans-serif;
   }
   #panel {
     position: fixed;
@@ -34,11 +35,29 @@
     margin-left: -400px;
     margin-top: -240px;
     transform-origin: center center;
-    background: var(--bg);
+    background:
+      radial-gradient(90% 70% at 8% -10%, rgba(124, 108, 240, 0.10), transparent 52%),
+      radial-gradient(80% 80% at 110% 110%, rgba(43, 187, 173, 0.08), transparent 48%),
+      #080a10;
     overflow: hidden;
     border-radius: 8px;
     box-shadow: 0 18px 60px rgba(0, 0, 0, 0.45);
   }
+  #panel::before {
+    content: "";
+    position: absolute;
+    inset: -20%;
+    pointer-events: none;
+    background: linear-gradient(115deg, transparent 36%, rgba(160, 110, 210, 0.05) 48%, rgba(255, 236, 255, 0.035) 50%, transparent 62%);
+    background-size: 220% 100%;
+    animation: sheen 11s ease-in-out infinite;
+  }
+  @keyframes sheen {
+    0% { transform: translateX(-18%); }
+    50% { transform: translateX(18%); }
+    100% { transform: translateX(-18%); }
+  }
+  .bar, .page { z-index: 1; }
   .bar {
     position: absolute;
     left: 16px; top: 12px;
@@ -73,6 +92,121 @@
   }
   .tab.on { color: var(--bg); }
   .page { position: absolute; left: 16px; top: 80px; width: 768px; height: 388px; }
+  #klima .card, #klima .qbar { position: relative; left: auto; top: auto; width: auto; height: auto; }
+  .dash {
+    height: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: 78px minmax(0, 1fr) 112px;
+    gap: 8px;
+  }
+  .chip {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 8px 10px 6px;
+    display: grid;
+    grid-template-columns: 26px 1fr;
+    column-gap: 8px;
+    align-items: center;
+  }
+  .chip .ico {
+    grid-row: 1 / span 2;
+    width: 26px; height: 26px;
+    border-radius: 8px;
+    display: grid; place-items: center;
+  }
+  .chip .ico svg { width: 15px; height: 15px; display: block; }
+  .chip h3 { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.3px; color: var(--muted); }
+  .chip .val { font-size: 18px; font-weight: 700; line-height: 1.05; }
+  .chip .chart { grid-column: 2; height: 20px; margin: 2px 0 0; background: transparent; border-radius: 0; }
+  .stage {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 168px 1fr;
+    gap: 8px;
+    align-items: center;
+    padding: 10px 14px;
+    overflow: hidden;
+  }
+  .stage .big { margin-top: 1px; font-size: 34px; font-weight: 700; letter-spacing: -0.6px; line-height: 1; }
+  .stage .zone { text-align: left; margin-top: 4px; font-size: 13px; }
+  .stage .fine { color: var(--muted); font-size: 12px; margin-top: 1px; }
+  .stage-chart { position: relative; min-width: 0; height: 100%; }
+  .stage-chart .chart { height: calc(100% - 16px); margin: 16px 0 0; }
+  .legend {
+    position: absolute; right: 0; top: 0;
+    display: flex; gap: 10px;
+    color: var(--muted); font-size: 11px; font-weight: 600;
+  }
+  .legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; }
+  .devs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .dev {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    color: var(--text);
+    text-align: left;
+    font: 600 13px inherit;
+    cursor: pointer;
+  }
+  .dev svg { width: 34px; height: 34px; flex: none; }
+  .dev b { display: block; font-size: 12px; font-weight: 650; white-space: nowrap; }
+  .dev small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .dev.on { border-color: #3d465c; background: #171c27; }
+  .pair { display: flex; gap: 4px; flex: none; }
+  .mini { display: flex; flex-direction: column; align-items: center; width: 34px; }
+  .mini svg { width: 30px; height: 30px; }
+  .mini small { font-size: 10px; margin-top: 0; }
+  .mini.live svg { filter: drop-shadow(0 0 4px var(--glow)); }
+  #settings:not(.hidden) {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  #scroller {
+    flex: 1;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding-right: 4px;
+    scroll-behavior: smooth;
+    mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%);
+  }
+  #scroller::-webkit-scrollbar { width: 6px; }
+  #scroller::-webkit-scrollbar-thumb { background: #6a3a58; border-radius: 6px; }
+  .block {
+    position: relative;
+    width: 100%;
+    margin: 0 0 12px;
+    padding: 14px 16px 12px;
+  }
+  .block h3 { margin: 0; font-size: 15px; letter-spacing: 0.4px; }
+  .block .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .live {
+    width: 8px; height: 8px; border-radius: 50%;
+    display: inline-block; margin-right: 8px; vertical-align: 1px;
+    animation: pulse 1.8s ease-out infinite;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(255,255,255,0.35); }
+    70% { box-shadow: 0 0 0 8px rgba(255,255,255,0); }
+    100% { box-shadow: 0 0 0 0 rgba(255,255,255,0); }
+  }
+  .chart {
+    height: 78px;
+    margin: 10px 0 8px;
+    border-radius: 14px;
+    background:
+      linear-gradient(180deg, rgba(255,255,255,0.03), transparent 40%),
+      repeating-linear-gradient(to top, transparent, transparent 18px, rgba(255,255,255,0.04) 19px);
+    overflow: hidden;
+  }
+  .chart svg { width: 100%; height: 100%; display: block; }
   .hidden { display: none; }
   .card {
     background: var(--surface);
@@ -115,26 +249,30 @@
     cursor: pointer;
   }
   .pillbtn.on { color: var(--bg); }
-  #settings .head { left: 0; top: 0; width: 768px; height: 124px; padding: 16px 18px; }
+  #settings .head { position: relative; left: auto; top: auto; width: 100%; height: auto; padding: 12px 16px; flex: 0 0 auto; }
+  #scroller .block { position: relative; left: auto; top: auto; }
   .head-row { display: flex; align-items: center; justify-content: space-between; }
   .step {
     width: 40px; height: 32px; border-radius: 16px; border: 0;
     background: var(--elev); color: var(--text); font: 700 20px inherit; cursor: pointer;
   }
   .daybox { display: flex; align-items: center; gap: 10px; }
-  .phases { display: flex; gap: 10px; margin-top: 12px; }
+  .phases { display: flex; gap: 10px; margin-top: 6px; }
   .phase {
-    flex: 1; height: 40px; border-radius: 12px; border: 2px solid;
+    flex: 1; height: 36px; border-radius: 12px; border: 2px solid;
     background: var(--elev); color: var(--text); font: 650 16px inherit; cursor: pointer;
   }
   .phase.on { color: var(--bg); }
-  .target { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
-  .col { top: 136px; width: 376px; height: 252px; padding: 16px 18px; }
-  .slider-row { margin-bottom: 10px; }
+  .target { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  .col { top: 118px; width: 376px; height: 266px; padding: 10px 14px; }
+  .slider-row { margin-bottom: 4px; }
+  .spark { height: 10px; margin-top: 1px; }
+  .spark svg { width: 100%; height: 10px; display: block; }
+  .stat { color: var(--muted); font-size: 12px; font-weight: 500; line-height: 1.2; }
   .slider-row label, .sw-row b { font-size: 16px; font-weight: 650; }
   .slider-row .top, .sw-row { display: flex; justify-content: space-between; align-items: center; }
   input[type="range"] { width: 100%; accent-color: var(--purple); margin-top: 6px; }
-  .sw-row { margin: 8px 0 16px; }
+  .sw-row { margin: 0 0 2px; }
   .sw-row small { display: block; color: var(--muted); font-size: 13px; font-weight: 500; }
   .switch {
     width: 62px; height: 32px; border-radius: 16px; border: 0; background: var(--elev);
@@ -145,6 +283,17 @@
     border-radius: 50%; background: #fff; transition: left 0.15s;
   }
   .switch.on i { left: 34px; }
+  .subtabs { display: flex; gap: 6px; margin-bottom: 4px; }
+  .subtab {
+    flex: 1; height: 28px; border-radius: 10px; border: 0;
+    background: var(--elev); color: var(--text); font: 650 14px inherit; cursor: pointer;
+  }
+  .subtab.on { color: var(--bg); }
+  .iv-row { display: flex; align-items: center; justify-content: space-between; margin: 8px 0 14px; }
+  .iv-row b { font-size: 16px; }
+  .iv-ctrl { display: flex; align-items: center; gap: 8px; }
+  .iv-ctrl span { min-width: 58px; text-align: center; color: var(--rose); font-weight: 650; }
+  #intervalStatus { color: var(--muted); font-size: 14px; margin: 8px 0 0; }
 </style>
 </head>
 <body>
@@ -160,53 +309,70 @@
   </div>
 
   <section class="page" id="klima">
-    <div class="card vpd">
-      <div class="kicker">VPD  BLATT-KLIMA</div>
-      <div class="gauge">
-        <svg viewBox="0 0 206 170" id="vpdSvg"></svg>
-        <div class="vpd-num" id="vpdNum">0.98</div>
+    <div class="dash">
+      <div class="chip">
+        <span class="ico" style="background:rgba(240,180,41,0.16);color:#f0b429"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M7 1h2v7.1a2.5 2.5 0 1 1-2 0z"/></svg></span>
+        <div><h3>TEMPERATUR</h3><div class="val" id="tempVal">24.8 C</div></div>
+        <div class="chart" id="sparkTemp"></div>
       </div>
-      <div class="vpd-unit">kPa</div>
-      <div class="zone" id="vpdZone">OPTIMAL</div>
-      <div class="vpd-foot">
-        <span id="vpdZiel">Ziel 0.80-1.20</span>
-        <span id="co2">CO2 640 ppm</span>
+      <div class="chip">
+        <span class="ico" style="background:rgba(43,187,173,0.16);color:#2bbbad"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M8 1.5c2.2 2.6 3.5 4.6 3.5 6.6a3.5 3.5 0 1 1-7 0c0-2 1.3-4 3.5-6.6z"/></svg></span>
+        <div><h3>LUFTFEUCHTE</h3><div class="val" id="rhVal">62 %</div></div>
+        <div class="chart" id="sparkRh"></div>
       </div>
-    </div>
-    <div class="card tile" style="left:290px;top:0" id="tileTemp">
-      <i class="accent"></i><h3>TEMPERATUR</h3>
-      <div class="val" id="tempVal">24.8 C</div>
-      <div class="sub"></div>
-      <div class="barline"><span id="tempBar"></span></div>
-    </div>
-    <div class="card tile" style="left:536px;top:0" id="tileRh">
-      <i class="accent"></i><h3>LUFTFEUCHTE</h3>
-      <div class="val" id="rhVal">62 %</div>
-      <div class="sub"></div>
-      <div class="barline"><span id="rhBar"></span></div>
-    </div>
-    <div class="card tile" style="left:290px;top:170px" id="tileSoil">
-      <i class="accent"></i><h3>SUBSTRAT</h3>
-      <div class="val" id="soilVal">58 %</div>
-      <div class="sub" id="soilSub">Feuchte gut</div>
-      <div class="barline"><span id="soilBar"></span></div>
-    </div>
-    <div class="card tile" style="left:536px;top:170px" id="tileLight">
-      <i class="accent"></i><h3>LICHTZYKLUS</h3>
-      <div class="val" id="lightVal">80 %</div>
-      <div class="sub" id="lightSub">18 / 6 h  AN</div>
-      <div class="barline"><span id="lightBar"></span></div>
-    </div>
-    <div class="qbar">
-      <button class="pillbtn" id="btnLight" type="button">Licht</button>
-      <button class="pillbtn" id="btnExhaust" type="button">Abluft</button>
-      <button class="pillbtn" id="btnFan" type="button">Umluft</button>
-      <button class="pillbtn" id="btnPump" type="button">Bewässerung</button>
+      <div class="chip">
+        <span class="ico" style="background:rgba(124,108,240,0.16);color:#7c6cf0"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M2 4.5h12v2H2zm1 3h10v2H3zm1 3h8v2H4z"/></svg></span>
+        <div><h3>SUBSTRAT</h3><div class="val" id="soilVal">58 %</div></div>
+        <div class="chart" id="sparkSoil"></div>
+      </div>
+      <div class="chip">
+        <span class="ico" style="background:rgba(255,109,109,0.16);color:#ff6d6d"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M8 2.2l1.1 2.4 2.6.3-1.9 1.8.5 2.6L8 8.1 5.7 9.3l.5-2.6L4.3 4.9l2.6-.3z"/></svg></span>
+        <div><h3>LICHT</h3><div class="val" id="lightVal">80 %</div></div>
+        <div class="chart" id="sparkLux"></div>
+      </div>
+      <div class="card stage">
+        <div>
+          <div class="kicker" id="vpdKicker">VPD  BLATT-KLIMA</div>
+          <div class="big" id="vpdNum">0.94</div>
+          <div class="zone" id="vpdZone">OPTIMAL</div>
+          <div class="fine" id="vpdZiel">Ziel 0.80-1.20</div>
+          <div class="fine" id="co2">CO2 640 ppm</div>
+        </div>
+        <div class="stage-chart">
+          <div class="legend">
+            <span><i style="background:#f0b429"></i>Temp</span>
+            <span><i style="background:#2bbbad"></i>Feuchte</span>
+            <span><i style="background:#ff6d6d"></i>VPD</span>
+          </div>
+          <div class="chart" id="sparkClimate"></div>
+        </div>
+      </div>
+      <div class="devs">
+        <button class="dev" id="btnLight" type="button">
+          <svg id="ringLight" viewBox="0 0 36 36"></svg>
+          <div><b>Licht</b><small id="lightState">80 %</small></div>
+        </button>
+        <button class="dev" id="btnExhaust" type="button">
+          <svg id="ringExhaust" viewBox="0 0 36 36"></svg>
+          <div><b>Abluft</b><small id="exState">55 %</small></div>
+        </button>
+        <button class="dev" id="btnFan" type="button">
+          <svg id="ringFan" viewBox="0 0 36 36"></svg>
+          <div><b>Umluft</b><small id="fanState">An</small></div>
+        </button>
+        <button class="dev" id="btnPump" type="button">
+          <div class="pair">
+            <div class="mini" id="statSpray"><svg id="ringSpray" viewBox="0 0 36 36"></svg><small id="sprayState">3s</small></div>
+            <div class="mini" id="statPause"><svg id="ringPause" viewBox="0 0 36 36"></svg><small id="pauseState">5m</small></div>
+          </div>
+          <div><b>Bewässerung</b><small id="pumpState">An</small></div>
+        </button>
+      </div>
     </div>
   </section>
 
   <section class="page hidden" id="settings">
-    <div class="card head">
+    <div class="card head block">
       <div class="head-row">
         <div class="kicker">EINSTELLUNGEN</div>
         <div class="daybox">
@@ -218,57 +384,162 @@
       <div class="phases" id="phases"></div>
       <p class="target" id="targetLine"></p>
     </div>
-    <div class="card col" style="left:0">
-      <div class="slider-row">
-        <div class="top"><label>LED Leistung</label><b id="ledPct" style="color:var(--purple)">80 %</b></div>
+    <div id="scroller">
+      <article class="card block">
+        <div class="top"><h3><i class="live" style="background:#ff6d6d"></i>LED Leistung</h3><b id="ledPct" style="color:var(--purple)">80 %</b></div>
+        <div class="chart" id="sparkLed"></div>
         <input id="led" type="range" min="0" max="100" value="80" />
-      </div>
-      <div class="slider-row">
-        <div class="top"><label>Abluft Drehzahl</label><b id="exPct" style="color:var(--cyan)">55 %</b></div>
+        <div class="stat" id="statLed">Schnitt 80 %</div>
+      </article>
+      <article class="card block">
+        <div class="top"><h3><i class="live" style="background:#2bbbad"></i>Abluft Drehzahl</h3><b id="exPct" style="color:var(--cyan)">55 %</b></div>
+        <div class="chart" id="sparkEx"></div>
         <input id="ex" type="range" min="0" max="100" value="55" />
-      </div>
-      <div class="slider-row">
-        <div class="top"><label>Display Helligkeit</label><b id="brPct" style="color:var(--purple)">90 %</b></div>
+        <div class="stat" id="statEx">Schnitt 55 %</div>
+      </article>
+      <article class="card block">
+        <div class="top"><h3><i class="live" style="background:#ff6d6d"></i>Display Helligkeit</h3><b id="brPct" style="color:var(--purple)">90 %</b></div>
+        <div class="chart" id="sparkBr"></div>
         <input id="br" type="range" min="20" max="255" value="230" />
-      </div>
-    </div>
-    <div class="card col" style="left:392px">
-      <div class="sw-row"><div><b>Hauptlicht</b><small>LED Panel Kanal 1</small></div><button class="switch" id="swLight" type="button"><i></i></button></div>
-      <div class="sw-row"><div><b>Abluft</b><small>AKF / EC-Luefter</small></div><button class="switch" id="swExhaust" type="button"><i></i></button></div>
-      <div class="sw-row"><div><b>Umluft</b><small>Clip-Ventilator</small></div><button class="switch" id="swFan" type="button"><i></i></button></div>
-      <div class="sw-row"><div><b>Bewässerung</b><small>Pumpe stoppt bei 82%</small></div><button class="switch" id="swPump" type="button"><i></i></button></div>
+        <div class="stat" id="statBr">Schnitt 90 %</div>
+      </article>
+      <article class="card block">
+        <div class="top"><div><h3><i class="live" style="background:#ff6d6d"></i>Hauptlicht</h3><small id="statLight">an 0:00</small></div><button class="switch" id="swLight" type="button"><i></i></button></div>
+        <div class="chart" id="sparkLight"></div>
+      </article>
+      <article class="card block">
+        <div class="top"><div><h3><i class="live" style="background:#2bbbad"></i>Abluft</h3><small id="statExhaust">an 0:00</small></div><button class="switch" id="swExhaust" type="button"><i></i></button></div>
+        <div class="chart" id="sparkFanEx"></div>
+      </article>
+      <article class="card block">
+        <div class="top"><div><h3><i class="live" style="background:#ff6d6d"></i>Umluft</h3><small id="statFan">an 0:00</small></div><button class="switch" id="swFan" type="button"><i></i></button></div>
+        <div class="chart" id="sparkFan"></div>
+      </article>
+      <article class="card block">
+        <div class="top"><div><h3><i class="live" style="background:#ff7a93"></i>Bewässerung</h3><small id="pumpSub">0 Stöße, 0 s</small></div><button class="switch" id="swPump" type="button"><i></i></button></div>
+        <div class="chart" id="sparkPump"></div>
+      </article>
+      <article class="card block">
+        <h3><i class="live" style="background:#ff7a93"></i>Zeitintervalle</h3>
+        <div class="iv-row"><b>Sprühen</b><div class="iv-ctrl"><button class="step" id="sprayMinus" type="button">−</button><span id="sprayLbl">5 s</span><button class="step" id="sprayPlus" type="button">+</button></div></div>
+        <div class="iv-row"><b>Pause</b><div class="iv-ctrl"><button class="step" id="pauseMinus" type="button">−</button><span id="pauseLbl">5 min</span><button class="step" id="pausePlus" type="button">+</button></div></div>
+        <p id="intervalStatus">5 s sprühen, dann 5 min aus</p>
+      </article>
+      <article class="card block">
+        <div class="top"><div><h3><i class="live" style="background:#ff6d6d"></i>KI-Modus</h3><small>Hält den VPD der Phase</small></div><button class="switch" id="swAi" type="button"><i></i></button></div>
+        <div class="chart" id="sparkVpd"></div>
+        <p id="aiStatus">Ziel 1.00 kPa. Der Abluft-Schieber beendet den KI-Modus.</p>
+      </article>
     </div>
   </section>
 </div>
 <script>
 const stages = [
-  { name: "Keimung", schedule: "18 / 6 h", vpd: [0.45, 0.80], temp: 24.5, rh: 72, color: "#2ee6d6" },
-  { name: "Vegetation", schedule: "18 / 6 h", vpd: [0.80, 1.20], temp: 25, rh: 62, color: "#c084fc" },
+  { name: "Keimung", schedule: "18 / 6 h", vpd: [0.45, 0.80], temp: 24.5, rh: 72, color: "#2bbbad" },
+  { name: "Vegetation", schedule: "18 / 6 h", vpd: [0.80, 1.20], temp: 25, rh: 62, color: "#ff6d6d" },
   { name: "Bluete", schedule: "12 / 12 h", vpd: [1.15, 1.55], temp: 24, rh: 48, color: "#ff4d6a" },
 ];
 const s = {
   stage: 1, day: 24, temp: 24.8, rh: 61.5, soil: 58, co2: 640,
   minute: 11 * 60 + 25, light: 80, lightOn: true, exhaustOn: true,
-  fanOn: true, pumpOn: false, exhaust: 55, bright: 230, page: "klima",
+  fanOn: true, pumpEnabled: true, pumpOn: true, spraying: true,
+  spraySec: 5, pauseSec: 300, phaseLeft: 3,
+  exhaust: 55, bright: 230, page: "klima", sub: "switches", ai: false, aiSamples: 0,
 };
+const hist = { led: [], ex: [], br: [], light: [], exh: [], fan: [], pump: [], vpd: [], temp: [], rh: [], soil: [], lux: [] };
+const run = { light: 0, ex: 0, fan: 0, spray: 0, sprays: 0, ai: 0, pumpWas: false };
+function pushHist(arr, v) {
+  arr.push(Math.max(0, Math.min(100, Math.round(v))));
+  if (arr.length > 48) arr.shift();
+}
+function avg(arr) {
+  if (!arr.length) return 0;
+  return Math.round(arr.reduce((a, b) => a + b, 0) / arr.length);
+}
+function fmtDur(sec) {
+  const m = Math.floor(sec / 60);
+  if (m < 60) return m + ":" + String(sec % 60).padStart(2, "0");
+  return Math.floor(m / 60) + "h " + (m % 60) + "m";
+}
+function spark(id, values, color) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const w = 720, h = 78;
+  const series = values.length < 2 ? [values[0] || 0, values[0] || 0] : values;
+  const pts = series.map((v, i, a) => {
+    const x = (i / (a.length - 1)) * (w - 8) + 4;
+    const y = h - 10 - (Math.max(0, Math.min(100, v)) / 100) * (h - 20);
+    return [x, y];
+  });
+  const line = pts.map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
+  const last = pts[pts.length - 1];
+  const area = "4," + h + " " + line + " " + (w - 4) + "," + h;
+  const gid = "grad-" + id;
+  el.innerHTML =
+    `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">` +
+    `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">` +
+    `<stop offset="0" stop-color="${color}" stop-opacity="0.55"/>` +
+    `<stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>` +
+    `<polygon points="${area}" fill="url(#${gid})"/>` +
+    `<polyline points="${line}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>` +
+    `<circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="5" fill="${color}">` +
+    `<animate attributeName="opacity" values="1;0.35;1" dur="1.6s" repeatCount="indefinite"/>` +
+    `</circle></svg>`;
+}
+function sparkMany(id, seriesList) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const w = 720, h = 86;
+  const lines = seriesList.map(([values, color], idx) => {
+    const series = values.length < 2 ? [values[0] || 0, values[0] || 0] : values;
+    const pts = series.map((v, i, a) => {
+      const x = (i / (a.length - 1)) * (w - 8) + 4;
+      const y = h - 8 - (Math.max(0, Math.min(100, v)) / 100) * (h - 16);
+      return x.toFixed(1) + "," + y.toFixed(1);
+    }).join(" ");
+    return `<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" opacity="0.95"/>`;
+  }).join("");
+  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${lines}</svg>`;
+}
 function svp(t) { return 0.61078 * Math.exp((17.27 * t) / (t + 237.3)); }
 function vpd() {
   const leaf = s.temp - 1.5;
   return Math.max(0, svp(leaf) - svp(s.temp) * (s.rh / 100));
 }
-function arc(value, color) {
-  const start = 135 * Math.PI / 180;
-  const sweep = 270 * (Math.min(value, 240) / 240) * Math.PI / 180;
-  const r = 84, cx = 103, cy = 108;
-  const p = (a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
-  const a0 = p(start), a1 = p(start + 270 * Math.PI / 180);
-  const b1 = p(start + sweep);
-  const big = sweep > Math.PI ? 1 : 0;
-  const track = `M ${a0[0]} ${a0[1]} A ${r} ${r} 0 1 1 ${a1[0]} ${a1[1]}`;
-  const ind = sweep < 0.01 ? "" : `M ${a0[0]} ${a0[1]} A ${r} ${r} 0 ${big} 1 ${b1[0]} ${b1[1]}`;
-  document.getElementById("vpdSvg").innerHTML =
-    `<path d="${track}" fill="none" stroke="#2a1828" stroke-width="18" stroke-linecap="round"/>` +
-    (ind ? `<path d="${ind}" fill="none" stroke="${color}" stroke-width="18" stroke-linecap="round"/>` : "");
+function ring(id, pct, color, center) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const p = Math.max(0, Math.min(1, pct));
+  const r = 13, c = 2 * Math.PI * r;
+  const dash = (c * p).toFixed(2);
+  const gap = (c - c * p).toFixed(2);
+  el.innerHTML =
+    `<circle cx="18" cy="18" r="13" fill="none" stroke="#2a3142" stroke-width="3.5"/>` +
+    `<circle cx="18" cy="18" r="13" fill="none" stroke="${color}" stroke-width="3.5" stroke-linecap="round" ` +
+    `stroke-dasharray="${dash} ${gap}" transform="rotate(-90 18 18)"/>` +
+    (center ? `<text x="18" y="21" text-anchor="middle" fill="#eef2f6" font-size="8" font-weight="700" font-family="Inter, sans-serif">${center}</text>` : "");
+}
+function sparkAreas(id, seriesList) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const w = 720, h = 120;
+  const shapes = seriesList.map(([values, color], idx) => {
+    const series = values.length < 2 ? [values[0] || 0, values[0] || 0] : values;
+    const pts = series.map((v, i, a) => {
+      const x = (i / (a.length - 1)) * (w - 8) + 4;
+      const y = h - 8 - (Math.max(0, Math.min(100, v)) / 100) * (h - 18);
+      return [x, y];
+    });
+    const line = pts.map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
+    const area = `4,${h} ` + line + ` ${w - 4},${h}`;
+    const gid = "area-" + id + "-" + idx;
+    return `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">` +
+      `<stop offset="0" stop-color="${color}" stop-opacity="0.45"/>` +
+      `<stop offset="1" stop-color="${color}" stop-opacity="0.02"/></linearGradient></defs>` +
+      `<polygon points="${area}" fill="url(#${gid})"/>` +
+      `<polyline points="${line}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }).join("");
+  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${shapes}</svg>`;
 }
 function paintSwitch(id, on, color) {
   const el = document.getElementById(id);
@@ -286,7 +557,7 @@ function render() {
   const p = stages[s.stage];
   const kpa = vpd();
   let zone = "OPTIMAL", zc = p.color;
-  if (kpa < p.vpd[0]) { zone = "ZU FEUCHT"; zc = "#2ee6d6"; }
+  if (kpa < p.vpd[0]) { zone = "ZU FEUCHT"; zc = "#2bbbad"; }
   else if (kpa > p.vpd[1]) { zone = "ZU TROCKEN"; zc = "#ff4d6a"; }
   document.getElementById("stagePill").textContent = `${p.name}  Tag ${s.day}`;
   document.getElementById("stagePill").style.background = p.color;
@@ -302,36 +573,83 @@ function render() {
   document.getElementById("klima").classList.toggle("hidden", s.page !== "klima");
   document.getElementById("settings").classList.toggle("hidden", s.page !== "settings");
   document.getElementById("vpdNum").textContent = kpa.toFixed(2);
+  document.getElementById("vpdNum").style.color = zc;
   document.getElementById("vpdZone").textContent = zone;
   document.getElementById("vpdZone").style.color = zc;
   document.getElementById("vpdZiel").textContent = `Ziel ${p.vpd[0].toFixed(2)}-${p.vpd[1].toFixed(2)}`;
   document.getElementById("co2").textContent = `CO2 ${s.co2} ppm`;
-  arc(Math.round(kpa * 100), zc);
-  const tempPct = Math.max(0, Math.min(100, (s.temp - 15) * 100 / 20));
   document.getElementById("tempVal").textContent = `${s.temp.toFixed(1)} C`;
-  document.getElementById("tempBar").style.width = tempPct + "%";
-  document.getElementById("tempBar").style.background = "#ff4d6a";
-  document.querySelector("#tileTemp .accent").style.background = "#ff4d6a";
   document.getElementById("rhVal").textContent = `${Math.round(s.rh)} %`;
-  document.getElementById("rhBar").style.width = Math.round(s.rh) + "%";
-  document.getElementById("rhBar").style.background = "#2ee6d6";
-  document.querySelector("#tileRh .accent").style.background = "#2ee6d6";
   document.getElementById("soilVal").textContent = `${Math.round(s.soil)} %`;
-  document.getElementById("soilSub").textContent = s.pumpOn ? "Pumpe laeuft..." : (s.soil < 45 ? "Bald giessen" : "Feuchte gut");
-  document.getElementById("soilSub").style.color = "#ff7a93";
-  document.getElementById("soilBar").style.width = Math.round(s.soil) + "%";
-  document.getElementById("soilBar").style.background = "#ff7a93";
-  document.querySelector("#tileSoil .accent").style.background = "#ff7a93";
   document.getElementById("lightVal").textContent = `${s.lightOn ? s.light : 0} %`;
-  document.getElementById("lightSub").textContent = `${p.schedule}  ${s.lightOn ? "AN" : "NACHT"}`;
-  document.getElementById("lightSub").style.color = "#c084fc";
-  document.getElementById("lightBar").style.width = (s.lightOn ? s.light : 0) + "%";
-  document.getElementById("lightBar").style.background = "#c084fc";
-  document.querySelector("#tileLight .accent").style.background = "#c084fc";
-  paintPill("btnLight", s.lightOn, "#c084fc");
-  paintPill("btnExhaust", s.exhaustOn, "#2ee6d6");
-  paintPill("btnFan", s.fanOn, "#c084fc");
-  paintPill("btnPump", s.pumpOn, "#ff7a93");
+  const sprayPct = s.pumpEnabled ? (s.spraying ? (s.spraySec - s.phaseLeft) / s.spraySec : 1) : 0;
+  const pausePct = s.pumpEnabled && !s.spraying ? (s.pauseSec - s.phaseLeft) / s.pauseSec : 0;
+  const pauseLeft = s.spraying ? s.pauseSec : s.phaseLeft;
+  const pauseTxt = s.pumpEnabled && !s.spraying
+    ? Math.floor(pauseLeft / 60) + ":" + String(pauseLeft % 60).padStart(2, "0")
+    : (s.pauseSec / 60) + "m";
+  ring("ringSpray", sprayPct, "#ff6d6d", "");
+  ring("ringPause", pausePct, "#2bbbad", "");
+  ring("ringLight", s.lightOn ? s.light / 100 : 0, "#f0b429", "");
+  ring("ringExhaust", s.exhaustOn ? s.exhaust / 100 : 0, "#2bbbad", "");
+  ring("ringFan", s.fanOn ? 1 : 0, "#7c6cf0", "");
+  document.getElementById("sprayState").textContent = (s.spraying ? s.phaseLeft : s.spraySec) + "s";
+  document.getElementById("pauseState").textContent = pauseTxt;
+  document.getElementById("lightState").textContent = (s.lightOn ? s.light : 0) + " %";
+  document.getElementById("exState").textContent = (s.exhaustOn ? s.exhaust : 0) + " %";
+  document.getElementById("fanState").textContent = s.fanOn ? "An" : "Aus";
+  document.getElementById("pumpState").textContent = !s.pumpEnabled ? "Aus" : (s.pumpOn ? "Sprüht" : "Pause");
+  const mark = (id, on, glow) => {
+    const el = document.getElementById(id);
+    el.classList.toggle("on", on);
+    el.style.setProperty("--glow", glow);
+  };
+  document.getElementById("statSpray").classList.toggle("live", s.pumpOn);
+  document.getElementById("statSpray").style.setProperty("--glow", "#ff6d6d");
+  document.getElementById("statPause").classList.toggle("live", s.pumpEnabled && !s.spraying && s.soil < 82);
+  document.getElementById("statPause").style.setProperty("--glow", "#2bbbad");
+  mark("btnLight", s.lightOn, "#f0b429");
+  mark("btnExhaust", s.exhaustOn, "#2bbbad");
+  mark("btnFan", s.fanOn, "#7c6cf0");
+  mark("btnPump", s.pumpEnabled, "#ff6d6d");
+  document.getElementById("vpdKicker").textContent = s.ai ? "VPD  KI-MODUS" : "VPD  BLATT-KLIMA";
+  const goal = (p.vpd[0] + p.vpd[1]) / 2;
+  const aiStatus = document.getElementById("aiStatus");
+  if (!s.ai) aiStatus.textContent = `Ziel ${goal.toFixed(2)} kPa. Der Abluft-Schieber beendet den KI-Modus.`;
+  else if (s.aiSamples < 12) aiStatus.textContent = `Lernt das Zelt. Abluft ${s.exhaust} %. ${run.ai} Korrekturen.`;
+  else aiStatus.textContent = `Hält VPD ${goal.toFixed(2)}. Abluft ${s.exhaust} %. ${run.ai} Korrekturen.`;
+  document.getElementById("sprayLbl").textContent = `${s.spraySec} s`;
+  document.getElementById("pauseLbl").textContent = `${s.pauseSec / 60} min`;
+  document.getElementById("pumpSub").textContent = `${run.sprays} Stöße, ${run.spray} s`;
+  document.getElementById("statLight").textContent = "an " + fmtDur(run.light);
+  document.getElementById("statExhaust").textContent = "an " + fmtDur(run.ex);
+  document.getElementById("statFan").textContent = "an " + fmtDur(run.fan);
+  document.getElementById("statLed").textContent = `Schnitt ${avg(hist.led)} %`;
+  document.getElementById("statEx").textContent = `Schnitt ${avg(hist.ex)} %`;
+  document.getElementById("statBr").textContent = `Schnitt ${avg(hist.br)} %`;
+  spark("sparkLed", hist.led, "#ff6d6d");
+  spark("sparkEx", hist.ex, "#2bbbad");
+  spark("sparkBr", hist.br, "#f0b429");
+  spark("sparkLight", hist.light, "#f0b429");
+  spark("sparkFanEx", hist.exh, "#2bbbad");
+  spark("sparkFan", hist.fan, "#7c6cf0");
+  spark("sparkPump", hist.pump, "#ff6d6d");
+  spark("sparkVpd", hist.vpd, "#ff6d6d");
+  spark("sparkTemp", hist.temp, "#f0b429");
+  spark("sparkRh", hist.rh, "#2bbbad");
+  spark("sparkSoil", hist.soil, "#7c6cf0");
+  spark("sparkLux", hist.lux, "#ff6d6d");
+  sparkAreas("sparkClimate", [
+    [hist.rh, "#2bbbad"],
+    [hist.temp, "#f0b429"],
+    [hist.vpd, "#ff6d6d"],
+  ]);
+  const status = document.getElementById("intervalStatus");
+  if (!s.pumpEnabled) status.textContent = `${s.spraySec} s sprühen, dann ${s.pauseSec / 60} min aus`;
+  else if (s.soil >= 82) status.textContent = "Stopp bei 82 %, Substrat voll";
+  else if (s.spraying) status.textContent = `Sprüht noch ${s.phaseLeft} s`;
+  else status.textContent = `Pause noch ${Math.floor(s.phaseLeft / 60)}:${String(s.phaseLeft % 60).padStart(2, "0")}`;
+  status.textContent += ` · ${run.sprays} Stöße`;
   document.getElementById("dayLbl").textContent = `Tag ${s.day}`;
   document.getElementById("targetLine").textContent =
     `Ziel ${p.temp.toFixed(0)} C   ${p.rh.toFixed(0)} %   VPD ${p.vpd[0].toFixed(2)}-${p.vpd[1].toFixed(2)}   ${p.schedule}`;
@@ -352,26 +670,51 @@ function render() {
   document.getElementById("ledPct").textContent = `${s.light} %`;
   document.getElementById("exPct").textContent = `${s.exhaust} %`;
   document.getElementById("brPct").textContent = `${Math.round(s.bright * 100 / 255)} %`;
-  paintSwitch("swLight", s.lightOn, "#c084fc");
-  paintSwitch("swExhaust", s.exhaustOn, "#2ee6d6");
-  paintSwitch("swFan", s.fanOn, "#c084fc");
-  paintSwitch("swPump", s.pumpOn, "#ff7a93");
+  paintSwitch("swLight", s.lightOn, "#ff6d6d");
+  paintSwitch("swExhaust", s.exhaustOn, "#2bbbad");
+  paintSwitch("swFan", s.fanOn, "#ff6d6d");
+  paintSwitch("swPump", s.pumpEnabled, "#ff7a93");
+  paintSwitch("swAi", s.ai, "#ff6d6d");
+}
+function setAi(on) {
+  s.ai = on;
+  s.aiSamples = 0;
+  if (on) {
+    s.exhaustOn = true;
+    if (s.exhaust < 20) s.exhaust = 40;
+  }
+}
+function setPump(on) {
+  s.pumpEnabled = on;
+  if (on) {
+    s.spraying = true;
+    s.phaseLeft = s.spraySec;
+    s.pumpOn = s.soil < 82;
+  } else {
+    s.pumpOn = false;
+  }
 }
 document.getElementById("tabKlima").onclick = () => { s.page = "klima"; render(); };
 document.getElementById("tabSet").onclick = () => { s.page = "settings"; render(); };
+document.getElementById("swAi").onclick = () => { setAi(!s.ai); render(); };
+document.getElementById("sprayMinus").onclick = () => { s.spraySec = Math.max(1, s.spraySec - 1); if (s.spraying && s.phaseLeft > s.spraySec) s.phaseLeft = s.spraySec; render(); };
+document.getElementById("sprayPlus").onclick = () => { s.spraySec = Math.min(30, s.spraySec + 1); render(); };
+document.getElementById("pauseMinus").onclick = () => { const m = Math.max(1, s.pauseSec / 60 - 1); s.pauseSec = m * 60; if (!s.spraying && s.phaseLeft > s.pauseSec) s.phaseLeft = s.pauseSec; render(); };
+document.getElementById("pausePlus").onclick = () => { const m = Math.min(30, s.pauseSec / 60 + 1); s.pauseSec = m * 60; render(); };
 document.getElementById("btnLight").onclick = () => { s.lightOn = !s.lightOn; render(); };
 document.getElementById("btnExhaust").onclick = () => { s.exhaustOn = !s.exhaustOn; render(); };
 document.getElementById("btnFan").onclick = () => { s.fanOn = !s.fanOn; render(); };
-document.getElementById("btnPump").onclick = () => { s.pumpOn = !s.pumpOn; render(); };
+document.getElementById("btnPump").onclick = () => { setPump(!s.pumpEnabled); render(); };
 document.getElementById("dayMinus").onclick = () => { s.day = Math.max(1, s.day - 1); render(); };
 document.getElementById("dayPlus").onclick = () => { s.day = Math.min(120, s.day + 1); render(); };
 document.getElementById("led").oninput = (e) => { s.light = Number(e.target.value); s.lightOn = s.light > 0; render(); };
-document.getElementById("ex").oninput = (e) => { s.exhaust = Number(e.target.value); s.exhaustOn = s.exhaust > 0; render(); };
+document.getElementById("ex").oninput = (e) => { s.ai = false; s.exhaust = Number(e.target.value); s.exhaustOn = s.exhaust > 0; render(); };
 document.getElementById("br").oninput = (e) => { s.bright = Number(e.target.value); render(); };
 ["swLight", "swExhaust", "swFan", "swPump"].forEach((id, i) => {
   document.getElementById(id).onclick = () => {
-    const key = ["lightOn", "exhaustOn", "fanOn", "pumpOn"][i];
-    s[key] = !s[key];
+    const key = ["lightOn", "exhaustOn", "fanOn", "pumpEnabled"][i];
+    if (key === "pumpEnabled") setPump(!s.pumpEnabled);
+    else s[key] = !s[key];
     render();
   };
 });
@@ -380,19 +723,58 @@ setInterval(() => {
   tick += 1;
   const p = stages[s.stage];
   const t = tick;
+  if (s.ai) {
+    const goal = (p.vpd[0] + p.vpd[1]) / 2;
+    const err = vpd() - goal;
+    if (s.aiSamples < 250) s.aiSamples += 1;
+    const adj = Math.max(-8, Math.min(8, err * 22));
+    const nextEx = Math.max(15, Math.min(100, Math.round(s.exhaust - adj)));
+    if (nextEx !== s.exhaust) run.ai += 1;
+    s.exhaust = nextEx;
+    s.exhaustOn = true;
+    if (Math.abs(err) > 0.12) s.fanOn = true;
+  }
+  const ex = s.exhaustOn ? s.exhaust / 100 : 0;
   let bias = s.lightOn ? 0.4 * (s.light / 100) : -1.8;
-  if (s.exhaustOn) bias -= 0.5 * (s.exhaust / 100);
+  bias -= 1.1 * ex;
   const targetT = p.temp + bias + 0.45 * Math.sin(t * 0.17);
-  const targetH = p.rh + (s.exhaustOn ? -2 : 4) + 1.8 * Math.cos(t * 0.13);
+  const targetH = p.rh + (8 - 16 * ex) + 1.8 * Math.cos(t * 0.13);
   s.temp += (targetT - s.temp) * 0.18;
   s.rh += (targetH - s.rh) * 0.18;
   s.rh = Math.max(20, Math.min(95, s.rh));
-  if (s.pumpOn) {
-    s.soil += 0.9;
-    if (s.soil >= 82) { s.soil = 82; s.pumpOn = false; }
+  if (!s.pumpEnabled || s.soil >= 82) {
+    s.pumpOn = false;
+    if (s.soil >= 82) s.soil = 82;
   } else {
-    s.soil = Math.max(38, s.soil - 0.015);
+    s.pumpOn = s.spraying;
+    if (s.pumpOn) s.soil += 0.2;
+    if (s.phaseLeft > 0) s.phaseLeft -= 1;
+    if (s.phaseLeft === 0) {
+      s.spraying = !s.spraying;
+      s.phaseLeft = s.spraying ? s.spraySec : s.pauseSec;
+    }
   }
+  if (!s.pumpOn) s.soil = Math.max(38, s.soil - 0.015);
+  if (s.lightOn) run.light += 1;
+  if (s.exhaustOn) run.ex += 1;
+  if (s.fanOn) run.fan += 1;
+  if (s.pumpOn) {
+    if (!run.pumpWas) run.sprays += 1;
+    run.spray += 1;
+  }
+  run.pumpWas = s.pumpOn;
+  pushHist(hist.led, s.lightOn ? s.light : 0);
+  pushHist(hist.ex, s.exhaustOn ? s.exhaust : 0);
+  pushHist(hist.br, Math.round(s.bright * 100 / 255));
+  pushHist(hist.light, s.lightOn ? 100 : 0);
+  pushHist(hist.exh, s.exhaustOn ? 100 : 0);
+  pushHist(hist.fan, s.fanOn ? 100 : 0);
+  pushHist(hist.pump, s.pumpOn ? 100 : Math.round(s.soil));
+  pushHist(hist.vpd, Math.round(vpd() * 50));
+  pushHist(hist.temp, Math.max(0, Math.min(100, (s.temp - 15) * 5)));
+  pushHist(hist.rh, s.rh);
+  pushHist(hist.soil, s.soil);
+  pushHist(hist.lux, s.lightOn ? s.light : 0);
   s.co2 = Math.round(580 + (s.lightOn ? 80 : 140) + 28 * Math.sin(t * 0.09));
   s.minute = (s.minute + 1) % 1440;
   render();
@@ -403,6 +785,21 @@ function fit() {
 }
 window.addEventListener("resize", fit);
 fit();
+for (let i = 0; i < 32; i++) {
+  const w = Math.sin(i / 4.2);
+  pushHist(hist.temp, 42 + w * 16);
+  pushHist(hist.rh, 68 + Math.cos(i / 3.4) * 14);
+  pushHist(hist.soil, 58 + Math.sin(i / 6) * 8);
+  pushHist(hist.lux, 72 + Math.sin(i / 5) * 8);
+  pushHist(hist.vpd, 34 + Math.sin(i / 2.6) * 18);
+  pushHist(hist.led, 80);
+  pushHist(hist.ex, 55);
+  pushHist(hist.br, 90);
+  pushHist(hist.light, 100);
+  pushHist(hist.exh, 100);
+  pushHist(hist.fan, 100);
+  pushHist(hist.pump, 58);
+}
 render();
 </script>
 </body>

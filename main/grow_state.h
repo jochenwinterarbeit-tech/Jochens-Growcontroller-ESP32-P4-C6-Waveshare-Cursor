@@ -47,8 +47,31 @@ typedef struct {
     /* Output actuators */
     bool exhaust_on;
     bool circ_fan_on;
-    bool pump_on;
+    bool pump_enabled;          /* interval program armed */
+    bool pump_on;               /* high-pressure pump spraying this second */
+    bool pump_spraying;         /* true = spray phase, false = pause phase */
+    uint8_t pump_spray_sec;     /* 1..30, default 5 s */
+    uint16_t pump_pause_sec;    /* 60..1800, default 300 s */
+    uint16_t pump_phase_left;   /* seconds left in the current phase */
     uint8_t exhaust_pct;
+
+    /* On-device climate loop, in the spirit of the AC Infinity AI+ */
+    bool ai_enabled;
+    uint8_t ai_samples;
+    uint16_t ai_moves;
+
+    /* Background traces for the settings statistics. One sample per second. */
+    uint8_t hist_i;
+    uint8_t hist_n;
+    uint8_t hist_light[32];
+    uint8_t hist_exhaust[32];
+    uint8_t hist_bright[32];
+    uint32_t light_on_s;
+    uint32_t exhaust_on_s;
+    uint32_t fan_on_s;
+    uint32_t spray_on_s;
+    uint16_t spray_count;
+    bool pump_was_on;
 
     /* Display & stage settings */
     uint8_t display_brightness; /* 15..255 */
@@ -60,6 +83,10 @@ void grow_state_init(grow_state_t *s);
 void grow_state_step_demo(grow_state_t *s, uint32_t tick_ms);
 void grow_state_set_stage(grow_state_t *s, grow_stage_t stage);
 void grow_state_adjust_day(grow_state_t *s, int delta);
+void grow_state_set_pump_enabled(grow_state_t *s, bool enabled);
+void grow_state_adjust_spray_sec(grow_state_t *s, int delta);
+void grow_state_adjust_pause_min(grow_state_t *s, int delta);
+void grow_state_set_ai_enabled(grow_state_t *s, bool enabled);
 
 const grow_stage_profile_t *grow_stage_profile(grow_stage_t stage);
 float grow_calc_vpd_kpa(float temp_c, float rh_pct, float leaf_offset_c);
