@@ -73,9 +73,15 @@
     align-items: center;
     padding: 0 14px;
   }
-  .pill {
+  .leftcluster {
     grid-column: 1;
     justify-self: start;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .pill {
     background: var(--purple);
     color: var(--bg);
     border-radius: 16px;
@@ -135,6 +141,8 @@
     cursor: pointer;
   }
   .tab.on { color: var(--bg); }
+  #tabNotes { background: #8f959e; color: #1c1e22; }
+  #tabNotes.on { background: #a4aab2; color: #121418; }
   .page { position: absolute; left: 16px; top: 80px; width: 768px; height: 388px; }
   #klima .card, #klima .qbar { position: relative; left: auto; top: auto; width: auto; height: auto; }
   .dash {
@@ -493,12 +501,14 @@
 <body>
 <div id="panel">
   <div class="bar">
-    <div class="pill" id="stagePill">Vegetation  Tag 24</div>
+    <div class="leftcluster">
+      <div class="pill" id="stagePill">Vegetation  Tag 24</div>
+      <button class="tab" id="tabNotes" type="button">Notizen</button>
+    </div>
     <div class="clock" id="clock">11:25</div>
     <button class="calbtn" id="calBtn" type="button">18. Dez</button>
     <div class="tabs">
       <button class="tab on" id="tabKlima" type="button">Übersicht</button>
-      <button class="tab" id="tabNotes" type="button">Notizen</button>
     </div>
     <button class="gear" id="tabSet" type="button" aria-label="Einstellungen">
       <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13.5a7.7 7.7 0 0 0 .1-1.5 7.7 7.7 0 0 0-.1-1.5l2-1.6a.5.5 0 0 0 .1-.6l-1.9-3.3a.5.5 0 0 0-.6-.2l-2.4 1a7.4 7.4 0 0 0-2.6-1.5l-.4-2.5a.5.5 0 0 0-.5-.4h-3.8a.5.5 0 0 0-.5.4l-.4 2.5a7.4 7.4 0 0 0-2.6 1.5l-2.4-1a.5.5 0 0 0-.6.2L2.5 8.3a.5.5 0 0 0 .1.6l2 1.6a7.7 7.7 0 0 0-.1 1.5 7.7 7.7 0 0 0 .1 1.5l-2 1.6a.5.5 0 0 0-.1.6l1.9 3.3a.5.5 0 0 0 .6.2l2.4-1a7.4 7.4 0 0 0 2.6 1.5l.4 2.5a.5.5 0 0 0 .5.4h3.8a.5.5 0 0 0 .5-.4l.4-2.5a7.4 7.4 0 0 0 2.6-1.5l2.4 1a.5.5 0 0 0 .6-.2l1.9-3.3a.5.5 0 0 0-.1-.6l-2-1.6zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>
@@ -899,11 +909,9 @@ function render() {
   document.getElementById("calBtn").classList.toggle("on", s.page === "calendar");
   document.getElementById("tabKlima").style.background = s.page === "klima" ? p.color : "#2a1828";
   document.getElementById("tabSet").style.background = s.page === "settings" ? p.color : "#2a1828";
-  document.getElementById("tabNotes").style.background = s.page === "notes" ? p.color : "#2a1828";
   document.getElementById("calBtn").style.background = s.page === "calendar" ? p.color : "#2a1828";
   document.getElementById("tabKlima").style.color = s.page === "klima" ? inkOn(p.color) : "#fff6f8";
   document.getElementById("tabSet").style.color = s.page === "settings" ? inkOn(p.color) : "#fff6f8";
-  document.getElementById("tabNotes").style.color = s.page === "notes" ? inkOn(p.color) : "#fff6f8";
   document.getElementById("calBtn").style.color = s.page === "calendar" ? inkOn(p.color) : "#eef2f6";
   document.getElementById("klima").classList.toggle("hidden", s.page !== "klima");
   document.getElementById("settings").classList.toggle("hidden", s.page !== "settings");
