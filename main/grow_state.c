@@ -4,16 +4,6 @@
 #include <stddef.h>
 
 static const grow_stage_profile_t k_stage_profiles[GROW_STAGE_COUNT] = {
-    [GROW_STAGE_SEEDLING] = {
-        .name           = "Keimung",
-        .schedule_label = "18 / 6 h",
-        .light_hours    = 18,
-        .vpd_min_kpa    = 0.45f,
-        .vpd_max_kpa    = 0.80f,
-        .target_temp_c  = 24.5f,
-        .target_rh_pct  = 72.0f,
-        .accent_hex     = 0x2EE6D6,
-    },
     [GROW_STAGE_VEG] = {
         .name           = "Vegetation",
         .schedule_label = "18 / 6 h",
@@ -22,7 +12,7 @@ static const grow_stage_profile_t k_stage_profiles[GROW_STAGE_COUNT] = {
         .vpd_max_kpa    = 1.20f,
         .target_temp_c  = 25.0f,
         .target_rh_pct  = 62.0f,
-        .accent_hex     = 0xC084FC,
+        .accent_hex     = 0x1A6B3C,
     },
     [GROW_STAGE_FLOWER] = {
         .name           = "Bluete",
@@ -32,7 +22,7 @@ static const grow_stage_profile_t k_stage_profiles[GROW_STAGE_COUNT] = {
         .vpd_max_kpa    = 1.55f,
         .target_temp_c  = 24.0f,
         .target_rh_pct  = 48.0f,
-        .accent_hex     = 0xFF4D6A,
+        .accent_hex     = 0x9C615C,
     },
 };
 

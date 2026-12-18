@@ -12,10 +12,13 @@
     --border: #2c3342;
     --text: #eef2f6;
     --muted: #93a0b3;
-    --yellow: #f0b429;
-    --blue: #7c6cf0;
-    --cyan: #2bbbad;
-    --purple: #ff6d6d;
+    --yellow: #c6b15e;
+    --blue: #6e92b0;
+    --cyan: #6e92b0;
+    --purple: #c16b64;
+    --soil: #a07850;
+    --fan: #8a96a3;
+    --vpd: #b08980;
   }
   * { box-sizing: border-box; }
   html, body {
@@ -65,13 +68,14 @@
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 16px;
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
     padding: 0 14px;
-    gap: 14px;
   }
-  .brand { font-size: 20px; letter-spacing: 2px; font-weight: 650; }
   .pill {
+    grid-column: 1;
+    justify-self: start;
     background: var(--purple);
     color: var(--bg);
     border-radius: 16px;
@@ -79,10 +83,50 @@
     font-size: 14px;
     font-weight: 650;
   }
-  .clock { margin-left: auto; color: var(--muted); font-size: 20px; font-variant-numeric: tabular-nums; }
-  .tabs { display: flex; gap: 8px; margin-left: 16px; }
+  .clock {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    color: var(--muted);
+    font-size: 20px;
+    font-variant-numeric: tabular-nums;
+  }
+  .calbtn {
+    position: absolute;
+    left: calc(50% + 46px);
+    top: 50%;
+    transform: translateY(-50%);
+    height: 32px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 10px;
+    background: #2a1828;
+    color: #eef2f6;
+    font: 650 13px inherit;
+    cursor: pointer;
+  }
+  .tabs { grid-column: 3; display: flex; gap: 6px; justify-self: end; margin-right: 44px; }
+  .gear {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: var(--elev);
+    color: var(--text);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .gear svg { width: 22px; height: 22px; display: block; }
   .tab {
-    width: 120px; height: 38px;
+    height: 38px;
+    padding: 0 12px;
     border-radius: 12px;
     border: 0;
     background: var(--elev);
@@ -96,8 +140,8 @@
   .dash {
     height: 100%;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    grid-template-rows: 78px minmax(0, 1fr) 112px;
+    grid-template-columns: 1.15fr 1fr 1fr 1.15fr;
+    grid-template-rows: 72px minmax(0, 1fr) 104px;
     gap: 8px;
   }
   .chip {
@@ -120,24 +164,77 @@
   .chip h3 { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.3px; color: var(--muted); }
   .chip .val { font-size: 18px; font-weight: 700; line-height: 1.05; }
   .chip .chart { grid-column: 2; height: 20px; margin: 2px 0 0; background: transparent; border-radius: 0; }
-  .stage {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: 168px 1fr;
-    gap: 8px;
-    align-items: center;
-    padding: 10px 14px;
-    overflow: hidden;
+  @keyframes alarmBlink {
+    0%, 49% { background: #e15b54; border-color: #ffd0cc; color: #1a090c; box-shadow: 0 0 16px rgba(225,91,84,0.95); }
+    50%, 100% { background: #2a1012; border-color: #e15b54; color: #ffd0cc; box-shadow: none; }
   }
-  .stage .big { margin-top: 1px; font-size: 34px; font-weight: 700; letter-spacing: -0.6px; line-height: 1; }
+  .alarm { animation: alarmBlink 0.8s linear infinite; }
+  .chip.alarm h3, .chip.alarm .val, .chip.alarm .ico,
+  .dev.alarm b, .dev.alarm small,
+  .dialbox.alarm h3, .dialbox.alarm .stat,
+  #dryRow.alarm h3, #dryRow.alarm small { color: inherit; }
+  .chip.alarm .ico { background: transparent !important; color: inherit !important; }
+  .stage {
+    padding: 12px 14px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .wx {
+    margin-top: auto;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+  .wx .city { font-size: 11px; letter-spacing: 0.5px; color: var(--muted); }
+  .wx .cond { margin-top: 2px; display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 650; }
+  .wx .cond svg { width: 18px; height: 18px; flex: none; }
+  .stage .big { margin-top: 1px; font-size: 36px; font-weight: 700; letter-spacing: -0.6px; line-height: 1; }
+  .nutrient {
+    padding: 12px 14px 10px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .nutrient .big { margin-top: 8px; font-size: 52px; font-weight: 700; letter-spacing: -1px; line-height: 0.95; }
+  .nutrient .fine { margin-top: 6px; font-size: 14px; }
+  .nutrient .chart {
+    height: 36px;
+    min-height: 0;
+    margin-top: auto;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #0c0f14;
+  }
   .stage .zone { text-align: left; margin-top: 4px; font-size: 13px; }
-  .stage .fine { color: var(--muted); font-size: 12px; margin-top: 1px; }
-  .stage-chart { position: relative; min-width: 0; height: 100%; }
-  .stage-chart .chart { height: calc(100% - 16px); margin: 16px 0 0; }
-  .legend {
-    position: absolute; right: 0; top: 0;
-    display: flex; gap: 10px;
-    color: var(--muted); font-size: 11px; font-weight: 600;
+  .stage .fine { color: var(--muted); font-size: 14px; margin-top: 6px; }
+  .stage .fine + .fine { margin-top: 2px; }
+  .chartwin {
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .chartwin .legend {
+    position: static;
+    display: flex;
+    gap: 10px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .chartwin .chart {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+    margin: 8px 0 0;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #0c0f14;
   }
   .legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; }
   .devs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
@@ -166,8 +263,34 @@
   #settings:not(.hidden) {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 6px;
   }
+  #settings .head { padding: 8px 12px; }
+  #settings .kicker { font-size: 11px; }
+  #settings .phase { height: 30px; font-size: 14px; border-width: 1px; }
+  #settings .target { font-size: 12px; }
+  #settings .step { width: 32px; height: 26px; font-size: 16px; }
+  #settings .block { padding: 8px 12px 6px; margin: 0 0 6px; border-radius: 14px; }
+  #settings .block h3 { font-size: 13px; }
+  #settings .chart { height: 18px; margin: 2px 0 0; border-radius: 8px; }
+  .screen-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .screen-row h3 { margin: 0; }
+  .screen-row small { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
+  .screen-row .dial { margin: 0; }
+  .dials { display: flex; gap: 6px; }
+  .dialbox { flex: 1; min-width: 0; text-align: center; }
+  .dialbox h3 { font-size: 12px; line-height: 1.2; white-space: nowrap; }
+  .dial {
+    width: 78px; height: 78px; margin: 2px auto 0;
+    touch-action: none; cursor: pointer;
+  }
+  .dial svg { width: 100%; height: 100%; display: block; }
+  #settings .stat, #settings .block small, #settings #intervalStatus, #settings #aiStatus { font-size: 11px; }
+  #settings .switch { width: 48px; height: 26px; }
+  #settings .switch i { width: 18px; height: 18px; top: 4px; }
+  #settings .switch.on i { left: 26px; }
+  #settings .iv-row { margin: 4px 0 6px; }
+  #settings .group-label { margin: 0 0 6px; }
   #scroller {
     flex: 1;
     min-height: 0;
@@ -271,7 +394,7 @@
   .stat { color: var(--muted); font-size: 12px; font-weight: 500; line-height: 1.2; }
   .slider-row label, .sw-row b { font-size: 16px; font-weight: 650; }
   .slider-row .top, .sw-row { display: flex; justify-content: space-between; align-items: center; }
-  input[type="range"] { width: 100%; accent-color: var(--purple); margin-top: 6px; }
+  input[type="range"] { width: 100%; accent-color: #9a9488; margin-top: 6px; }
   .sw-row { margin: 0 0 2px; }
   .sw-row small { display: block; color: var(--muted); font-size: 13px; font-weight: 500; }
   .switch {
@@ -292,73 +415,154 @@
   .iv-row { display: flex; align-items: center; justify-content: space-between; margin: 8px 0 14px; }
   .iv-row b { font-size: 16px; }
   .iv-ctrl { display: flex; align-items: center; gap: 8px; }
-  .iv-ctrl span { min-width: 58px; text-align: center; color: var(--rose); font-weight: 650; }
+  .iv-ctrl span { min-width: 58px; text-align: center; color: var(--soil); font-weight: 650; }
   #intervalStatus { color: var(--muted); font-size: 14px; margin: 8px 0 0; }
+  #notes .card {
+    position: relative;
+    left: auto; top: auto;
+    width: 100%; height: 100%;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+  }
+  #notePad {
+    flex: 1;
+    width: 100%;
+    margin-top: 12px;
+    resize: none;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: #0c0f14;
+    color: var(--text);
+    font: 500 18px/1.45 Inter, "Avenir Next", sans-serif;
+    padding: 14px 16px;
+    outline: none;
+  }
+  #notePad::placeholder { color: var(--muted); }
+  #calendar .card {
+    position: relative;
+    left: auto; top: auto;
+    width: 100%; height: 100%;
+    padding: 12px 14px;
+    display: grid;
+    grid-template-columns: 1.2fr 0.8fr;
+    gap: 14px;
+    box-sizing: border-box;
+  }
+  .cal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .cal-head b { font-size: 16px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 8px; }
+  .cal-grid .wd { text-align: center; color: var(--muted); font-size: 11px; font-weight: 650; padding: 2px 0 4px; }
+  .cal-grid .day {
+    height: 34px;
+    border: 0;
+    border-radius: 8px;
+    background: #0c0f14;
+    color: var(--text);
+    font: 650 14px inherit;
+    cursor: pointer;
+    position: relative;
+  }
+  .cal-grid .day.today { box-shadow: inset 0 0 0 1px #6e92b0; }
+  .cal-grid .day.mark::after {
+    content: "";
+    position: absolute;
+    left: 50%; bottom: 3px;
+    width: 4px; height: 4px;
+    margin-left: -2px;
+    border-radius: 50%;
+    background: #c16b64;
+  }
+  .cal-day { display: flex; flex-direction: column; min-width: 0; border-left: 1px solid var(--border); padding-left: 14px; }
+  .cal-day h3 { margin: 0; font-size: 16px; }
+  #calList { list-style: none; margin: 10px 0; padding: 0; flex: 1; overflow: auto; }
+  #calList li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+  #calList li.empty { color: var(--muted); border: 0; }
+  #calList button { width: 28px; height: 28px; border: 0; border-radius: 8px; background: #2a1828; color: #eef2f6; cursor: pointer; }
+  .cal-add { display: flex; gap: 8px; }
+  .cal-add input {
+    flex: 1; min-width: 0; height: 36px;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: #0c0f14; color: var(--text);
+    font: 500 15px inherit; padding: 0 10px; outline: none;
+  }
+  .cal-add button { width: 40px; height: 36px; border: 0; border-radius: 10px; background: #2a1828; color: #eef2f6; font: 700 20px inherit; cursor: pointer; }
 </style>
 </head>
 <body>
 <div id="panel">
   <div class="bar">
-    <div class="brand">GROWPANEL</div>
     <div class="pill" id="stagePill">Vegetation  Tag 24</div>
     <div class="clock" id="clock">11:25</div>
+    <button class="calbtn" id="calBtn" type="button">18. Dez</button>
     <div class="tabs">
-      <button class="tab on" id="tabKlima" type="button">Klima</button>
-      <button class="tab" id="tabSet" type="button">Einstellen</button>
+      <button class="tab on" id="tabKlima" type="button">Übersicht</button>
+      <button class="tab" id="tabNotes" type="button">Notizen</button>
     </div>
+    <button class="gear" id="tabSet" type="button" aria-label="Einstellungen">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13.5a7.7 7.7 0 0 0 .1-1.5 7.7 7.7 0 0 0-.1-1.5l2-1.6a.5.5 0 0 0 .1-.6l-1.9-3.3a.5.5 0 0 0-.6-.2l-2.4 1a7.4 7.4 0 0 0-2.6-1.5l-.4-2.5a.5.5 0 0 0-.5-.4h-3.8a.5.5 0 0 0-.5.4l-.4 2.5a7.4 7.4 0 0 0-2.6 1.5l-2.4-1a.5.5 0 0 0-.6.2L2.5 8.3a.5.5 0 0 0 .1.6l2 1.6a7.7 7.7 0 0 0-.1 1.5 7.7 7.7 0 0 0 .1 1.5l-2 1.6a.5.5 0 0 0-.1.6l1.9 3.3a.5.5 0 0 0 .6.2l2.4-1a7.4 7.4 0 0 0 2.6 1.5l.4 2.5a.5.5 0 0 0 .5.4h3.8a.5.5 0 0 0 .5-.4l.4-2.5a7.4 7.4 0 0 0 2.6-1.5l2.4 1a.5.5 0 0 0 .6-.2l1.9-3.3a.5.5 0 0 0-.1-.6l-2-1.6zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>
+    </button>
   </div>
 
   <section class="page" id="klima">
     <div class="dash">
       <div class="chip">
-        <span class="ico" style="background:rgba(240,180,41,0.16);color:#f0b429"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M7 1h2v7.1a2.5 2.5 0 1 1-2 0z"/></svg></span>
+        <span class="ico" style="background:rgba(193,107,100,0.18);color:#c16b64"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M7 1h2v7.1a2.5 2.5 0 1 1-2 0z"/></svg></span>
         <div><h3>TEMPERATUR</h3><div class="val" id="tempVal">24.8 C</div></div>
         <div class="chart" id="sparkTemp"></div>
       </div>
       <div class="chip">
-        <span class="ico" style="background:rgba(43,187,173,0.16);color:#2bbbad"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M8 1.5c2.2 2.6 3.5 4.6 3.5 6.6a3.5 3.5 0 1 1-7 0c0-2 1.3-4 3.5-6.6z"/></svg></span>
+        <span class="ico" style="background:rgba(110,146,176,0.18);color:#6e92b0"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M8 1.5c2.2 2.6 3.5 4.6 3.5 6.6a3.5 3.5 0 1 1-7 0c0-2 1.3-4 3.5-6.6z"/></svg></span>
         <div><h3>LUFTFEUCHTE</h3><div class="val" id="rhVal">62 %</div></div>
         <div class="chart" id="sparkRh"></div>
       </div>
-      <div class="chip">
-        <span class="ico" style="background:rgba(124,108,240,0.16);color:#7c6cf0"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M2 4.5h12v2H2zm1 3h10v2H3zm1 3h8v2H4z"/></svg></span>
-        <div><h3>SUBSTRAT</h3><div class="val" id="soilVal">58 %</div></div>
+      <div class="chip" id="chipLevel">
+        <span class="ico" style="background:rgba(160,120,80,0.20);color:#a07850"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M4 1.5h8v1.2H4zM4.4 3.2h7.2v8.2a2.6 2.6 0 0 1-2.6 2.6H7a2.6 2.6 0 0 1-2.6-2.6z"/><path fill="#120910" d="M5.2 8.2h5.6v3.1a1.6 1.6 0 0 1-1.6 1.6H6.8a1.6 1.6 0 0 1-1.6-1.6z"/></svg></span>
+        <div><h3>FÜLLSTAND</h3><div class="val" id="soilVal">62 %</div></div>
         <div class="chart" id="sparkSoil"></div>
       </div>
       <div class="chip">
-        <span class="ico" style="background:rgba(255,109,109,0.16);color:#ff6d6d"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M8 2.2l1.1 2.4 2.6.3-1.9 1.8.5 2.6L8 8.1 5.7 9.3l.5-2.6L4.3 4.9l2.6-.3z"/></svg></span>
+        <span class="ico" style="background:rgba(198,177,94,0.18);color:#c6b15e"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M8 2.2l1.1 2.4 2.6.3-1.9 1.8.5 2.6L8 8.1 5.7 9.3l.5-2.6L4.3 4.9l2.6-.3z"/></svg></span>
         <div><h3>LICHT</h3><div class="val" id="lightVal">80 %</div></div>
         <div class="chart" id="sparkLux"></div>
       </div>
-      <div class="card stage">
-        <div>
-          <div class="kicker" id="vpdKicker">VPD  BLATT-KLIMA</div>
-          <div class="big" id="vpdNum">0.94</div>
-          <div class="zone" id="vpdZone">OPTIMAL</div>
-          <div class="fine" id="vpdZiel">Ziel 0.80-1.20</div>
-          <div class="fine" id="co2">CO2 640 ppm</div>
-        </div>
-        <div class="stage-chart">
-          <div class="legend">
-            <span><i style="background:#f0b429"></i>Temp</span>
-            <span><i style="background:#2bbbad"></i>Feuchte</span>
-            <span><i style="background:#ff6d6d"></i>VPD</span>
+      <div class="card stage nutrient">
+        <div class="kicker" id="vpdKicker">VPD</div>
+        <div class="big" id="vpdNum">0.94</div>
+        <div class="fine" id="vpdZone">OPTIMAL</div>
+        <div class="fine" id="vpdZiel">Ziel 0.80-1.20</div>
+        <div class="wx">
+          <div>
+            <div class="city">DARMSTADT</div>
+            <div class="cond"><span id="wxIcon"></span><span id="wxCond">Wetter wird geladen</span></div>
           </div>
-          <div class="chart" id="sparkClimate"></div>
         </div>
+      </div>
+      <div class="card nutrient">
+        <div class="kicker" id="phKicker">pH</div>
+        <div class="big" id="phVal" style="color:#9c615c">5.8</div>
+        <div class="fine" id="phZiel">Ziel 5.8</div>
+        <div class="chart" id="sparkPhDash"></div>
+      </div>
+      <div class="card nutrient">
+        <div class="kicker" id="ecKicker">EC</div>
+        <div class="big" id="ecVal" style="color:#a39b62">1.4</div>
+        <div class="fine" id="ecZiel">Ziel 1.4 mS</div>
+        <div class="chart" id="sparkEcDash"></div>
+      </div>
+      <div class="card chartwin">
+        <div class="legend">
+          <span><i style="background:#c16b64"></i>Temp</span>
+          <span><i style="background:#6e92b0"></i>Feuchte</span>
+          <span><i style="background:#b08980"></i>VPD</span>
+        </div>
+        <div class="chart" id="sparkClimate"></div>
       </div>
       <div class="devs">
         <button class="dev" id="btnLight" type="button">
           <svg id="ringLight" viewBox="0 0 36 36"></svg>
           <div><b>Licht</b><small id="lightState">80 %</small></div>
-        </button>
-        <button class="dev" id="btnExhaust" type="button">
-          <svg id="ringExhaust" viewBox="0 0 36 36"></svg>
-          <div><b>Abluft</b><small id="exState">55 %</small></div>
-        </button>
-        <button class="dev" id="btnFan" type="button">
-          <svg id="ringFan" viewBox="0 0 36 36"></svg>
-          <div><b>Umluft</b><small id="fanState">An</small></div>
         </button>
         <button class="dev" id="btnPump" type="button">
           <div class="pair">
@@ -366,6 +570,14 @@
             <div class="mini" id="statPause"><svg id="ringPause" viewBox="0 0 36 36"></svg><small id="pauseState">5m</small></div>
           </div>
           <div><b>Bewässerung</b><small id="pumpState">An</small></div>
+        </button>
+        <button class="dev" id="btnFan" type="button">
+          <svg id="ringFan" viewBox="0 0 36 36"></svg>
+          <div><b>Umluft</b><small id="fanState">An</small></div>
+        </button>
+        <button class="dev" id="btnExhaust" type="button">
+          <svg id="ringExhaust" viewBox="0 0 36 36"></svg>
+          <div><b>Abluft</b><small id="exState">55 %</small></div>
         </button>
       </div>
     </div>
@@ -386,68 +598,144 @@
     </div>
     <div id="scroller">
       <article class="card block">
-        <div class="top"><h3><i class="live" style="background:#ff6d6d"></i>LED Leistung</h3><b id="ledPct" style="color:var(--purple)">80 %</b></div>
-        <div class="chart" id="sparkLed"></div>
-        <input id="led" type="range" min="0" max="100" value="80" />
-        <div class="stat" id="statLed">Schnitt 80 %</div>
+        <div class="dials">
+          <div class="dialbox">
+            <h3>Licht</h3>
+            <div class="dial" id="led" data-min="0" data-max="100" data-color="#c6b15e"></div>
+            <div class="chart" id="sparkLed"></div>
+            <div class="stat" id="statLed">an 0:00</div>
+          </div>
+          <div class="dialbox">
+            <h3>Abluft</h3>
+            <div class="dial" id="ex" data-min="0" data-max="100" data-color="#6e92b0"></div>
+            <div class="chart" id="sparkEx"></div>
+            <div class="stat" id="statEx">an 0:00</div>
+          </div>
+          <div class="dialbox">
+            <h3>Bewässerung</h3>
+            <div class="dial" id="pumpDial" data-min="0" data-max="1" data-color="#a07850"></div>
+            <div class="chart" id="sparkPump"></div>
+            <div class="stat" id="pumpSub">0 Stöße, 0 s</div>
+          </div>
+          <div class="dialbox">
+            <h3>Umluft</h3>
+            <div class="dial" id="fanDial" data-min="0" data-max="1" data-color="#8a96a3"></div>
+            <div class="chart" id="sparkFan"></div>
+            <div class="stat" id="statFan">an 0:00</div>
+          </div>
+        </div>
       </article>
       <article class="card block">
-        <div class="top"><h3><i class="live" style="background:#2bbbad"></i>Abluft Drehzahl</h3><b id="exPct" style="color:var(--cyan)">55 %</b></div>
-        <div class="chart" id="sparkEx"></div>
-        <input id="ex" type="range" min="0" max="100" value="55" />
-        <div class="stat" id="statEx">Schnitt 55 %</div>
+        <div class="kicker group-label">HOCHDRUCK</div>
+        <div class="dials">
+          <div class="dialbox" id="lvBox">
+            <h3>Füllstand</h3>
+            <div class="dial" id="lv" data-min="5" data-max="80" data-color="#a07850"></div>
+            <div class="chart" id="sparkLv"></div>
+            <div class="stat" id="statLv">ist 62 %</div>
+          </div>
+          <div class="dialbox">
+            <h3>Wurzel</h3>
+            <div class="dial" id="rootDial" data-min="16" data-max="24" data-color="#c16b64"></div>
+            <div class="chart" id="sparkRoot"></div>
+            <div class="stat" id="statRoot">ist 19.4 °C</div>
+          </div>
+          <div class="dialbox">
+            <h3>Druck</h3>
+            <div class="dial" id="barDial" data-min="40" data-max="80" data-color="#6e92b0"></div>
+            <div class="chart" id="sparkBar"></div>
+            <div class="stat" id="statBar">ist 6.4 bar</div>
+          </div>
+          <div class="dialbox">
+            <h3>pH</h3>
+            <div class="dial" id="phDial" data-min="52" data-max="66" data-color="#9c615c"></div>
+            <div class="chart" id="sparkPh"></div>
+            <div class="stat" id="statPh">ist 5.8</div>
+          </div>
+          <div class="dialbox">
+            <h3>EC</h3>
+            <div class="dial" id="ecDial" data-min="8" data-max="26" data-color="#a39b62"></div>
+            <div class="chart" id="sparkEc"></div>
+            <div class="stat" id="statEc">ist 1.4</div>
+          </div>
+        </div>
+        <div class="top" id="dryRow" style="margin-top:8px">
+          <div><h3><i class="live" id="dryDot" style="background:#6e92b0"></i>Trockenlaufschutz</h3><small id="dryStat">Sensor ok. Pumpe aus ohne Druck.</small></div>
+          <button class="switch" id="swDry" type="button"><i></i></button>
+        </div>
       </article>
       <article class="card block">
-        <div class="top"><h3><i class="live" style="background:#ff6d6d"></i>Display Helligkeit</h3><b id="brPct" style="color:var(--purple)">90 %</b></div>
-        <div class="chart" id="sparkBr"></div>
-        <input id="br" type="range" min="20" max="255" value="230" />
-        <div class="stat" id="statBr">Schnitt 90 %</div>
-      </article>
-      <article class="card block">
-        <div class="top"><div><h3><i class="live" style="background:#ff6d6d"></i>Hauptlicht</h3><small id="statLight">an 0:00</small></div><button class="switch" id="swLight" type="button"><i></i></button></div>
-        <div class="chart" id="sparkLight"></div>
-      </article>
-      <article class="card block">
-        <div class="top"><div><h3><i class="live" style="background:#2bbbad"></i>Abluft</h3><small id="statExhaust">an 0:00</small></div><button class="switch" id="swExhaust" type="button"><i></i></button></div>
-        <div class="chart" id="sparkFanEx"></div>
-      </article>
-      <article class="card block">
-        <div class="top"><div><h3><i class="live" style="background:#ff6d6d"></i>Umluft</h3><small id="statFan">an 0:00</small></div><button class="switch" id="swFan" type="button"><i></i></button></div>
-        <div class="chart" id="sparkFan"></div>
-      </article>
-      <article class="card block">
-        <div class="top"><div><h3><i class="live" style="background:#ff7a93"></i>Bewässerung</h3><small id="pumpSub">0 Stöße, 0 s</small></div><button class="switch" id="swPump" type="button"><i></i></button></div>
-        <div class="chart" id="sparkPump"></div>
-      </article>
-      <article class="card block">
-        <h3><i class="live" style="background:#ff7a93"></i>Zeitintervalle</h3>
+        <h3><i class="live" style="background:#a07850"></i>Zeitintervalle</h3>
         <div class="iv-row"><b>Sprühen</b><div class="iv-ctrl"><button class="step" id="sprayMinus" type="button">−</button><span id="sprayLbl">5 s</span><button class="step" id="sprayPlus" type="button">+</button></div></div>
         <div class="iv-row"><b>Pause</b><div class="iv-ctrl"><button class="step" id="pauseMinus" type="button">−</button><span id="pauseLbl">5 min</span><button class="step" id="pausePlus" type="button">+</button></div></div>
         <p id="intervalStatus">5 s sprühen, dann 5 min aus</p>
       </article>
       <article class="card block">
-        <div class="top"><div><h3><i class="live" style="background:#ff6d6d"></i>KI-Modus</h3><small>Hält den VPD der Phase</small></div><button class="switch" id="swAi" type="button"><i></i></button></div>
+        <div class="top"><div><h3><i class="live" style="background:#b08980"></i>KI-Modus</h3><small>Hält den VPD der Phase</small></div><button class="switch" id="swAi" type="button"><i></i></button></div>
         <div class="chart" id="sparkVpd"></div>
-        <p id="aiStatus">Ziel 1.00 kPa. Der Abluft-Schieber beendet den KI-Modus.</p>
+        <p id="aiStatus">Ziel 1.00 kPa. Der Abluft-Kreis beendet den KI-Modus.</p>
       </article>
+      <article class="card block">
+        <div class="kicker group-label">PANEL</div>
+        <div class="screen-row">
+          <div>
+            <h3>Bildschirmhelligkeit</h3>
+            <small>Helligkeit des Displays, nicht der Lampe</small>
+          </div>
+          <div class="dial" id="br" data-min="20" data-max="255" data-color="#c6b15e"></div>
+        </div>
+        <div class="stat" id="statBr">Schnitt 90 %</div>
+        <div class="top" style="margin-top:8px"><div><h3>Wi-Fi 6</h3><small id="wifiStat">Verbunden</small></div><button class="switch" id="swWifi" type="button"><i></i></button></div>
+        <div class="top" style="margin-top:8px"><div><h3>Bluetooth</h3><small id="btStat">Aus</small></div><button class="switch" id="swBt" type="button"><i></i></button></div>
+      </article>
+    </div>
+  </section>
+
+  <section class="page hidden" id="calendar">
+    <div class="card">
+      <div>
+        <div class="cal-head">
+          <button class="step" id="calPrev" type="button">‹</button>
+          <b id="calTitle">Dezember 2026</b>
+          <button class="step" id="calNext" type="button">›</button>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+      </div>
+      <div class="cal-day">
+        <h3 id="calDayTitle">18. Dezember 2026</h3>
+        <ul id="calList"></ul>
+        <form class="cal-add" id="calForm">
+          <input id="calInput" type="text" placeholder="Termin" maxlength="80">
+          <button type="submit">+</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <section class="page hidden" id="notes">
+    <div class="card">
+      <div class="kicker">PFLANZEN IM ZELT</div>
+      <textarea id="notePad" placeholder="Sorte, Anzahl, seit wann sie im Zelt stehen…"></textarea>
     </div>
   </section>
 </div>
 <script>
 const stages = [
-  { name: "Keimung", schedule: "18 / 6 h", vpd: [0.45, 0.80], temp: 24.5, rh: 72, color: "#2bbbad" },
-  { name: "Vegetation", schedule: "18 / 6 h", vpd: [0.80, 1.20], temp: 25, rh: 62, color: "#ff6d6d" },
-  { name: "Bluete", schedule: "12 / 12 h", vpd: [1.15, 1.55], temp: 24, rh: 48, color: "#ff4d6a" },
+  { name: "Vegetation", schedule: "18 / 6 h", vpd: [0.80, 1.20], temp: 25, rh: 62, ec: 14, color: "#1a6b3c" },
+  { name: "Bluete", schedule: "12 / 12 h", vpd: [1.15, 1.55], temp: 24, rh: 48, ec: 18, color: "#9c615c" },
 ];
 const s = {
-  stage: 1, day: 24, temp: 24.8, rh: 61.5, soil: 58, co2: 640,
+  stage: 0, day: 24, temp: 24.8, rh: 61.5, soil: 62, co2: 640,
   minute: 11 * 60 + 25, light: 80, lightOn: true, exhaustOn: true,
   fanOn: true, pumpEnabled: true, pumpOn: true, spraying: true,
   spraySec: 5, pauseSec: 300, phaseLeft: 3,
   exhaust: 55, bright: 230, page: "klima", sub: "switches", ai: false, aiSamples: 0,
+  wifiOn: true, btOn: false,
+  minLevel: 15, root: 19.4, rootTarget: 20, pressure: 6.4, barTarget: 65,
+  ph: 5.8, phTarget: 58, ec: 1.4, ecTarget: 14, dryArmed: true, dryTrip: false,
 };
-const hist = { led: [], ex: [], br: [], light: [], exh: [], fan: [], pump: [], vpd: [], temp: [], rh: [], soil: [], lux: [] };
-const run = { light: 0, ex: 0, fan: 0, spray: 0, sprays: 0, ai: 0, pumpWas: false };
+const hist = { led: [], ex: [], br: [], light: [], exh: [], fan: [], pump: [], vpd: [], temp: [], rh: [], soil: [], lux: [], root: [], bar: [], ph: [], ec: [] };
+const run = { light: 0, ex: 0, fan: 0, spray: 0, sprays: 0, ai: 0, pumpWas: false, dryLow: 0 };
 function pushHist(arr, v) {
   arr.push(Math.max(0, Math.min(100, Math.round(v))));
   if (arr.length > 48) arr.shift();
@@ -486,18 +774,19 @@ function spark(id, values, color) {
     `<animate attributeName="opacity" values="1;0.35;1" dur="1.6s" repeatCount="indefinite"/>` +
     `</circle></svg>`;
 }
-function sparkMany(id, seriesList) {
+function sparkMany(id, seriesList, stroke) {
   const el = document.getElementById(id);
   if (!el) return;
   const w = 720, h = 86;
-  const lines = seriesList.map(([values, color], idx) => {
+  const sw = stroke || 1.4;
+  const lines = seriesList.map(([values, color]) => {
     const series = values.length < 2 ? [values[0] || 0, values[0] || 0] : values;
     const pts = series.map((v, i, a) => {
       const x = (i / (a.length - 1)) * (w - 8) + 4;
       const y = h - 8 - (Math.max(0, Math.min(100, v)) / 100) * (h - 16);
       return x.toFixed(1) + "," + y.toFixed(1);
     }).join(" ");
-    return `<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" opacity="0.95"/>`;
+    return `<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="${sw}" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round" opacity="0.95"/>`;
   }).join("");
   el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${lines}</svg>`;
 }
@@ -546,6 +835,44 @@ function paintSwitch(id, on, color) {
   el.classList.toggle("on", on);
   el.style.background = on ? color : "#2a1828";
 }
+function accentText(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const y = ((n >> 16) & 255) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114;
+  if (y > 90000) return hex;
+  const r = Math.min(255, ((n >> 16) & 255) + 120);
+  const g = Math.min(255, ((n >> 8) & 255) + 100);
+  const b = Math.min(255, (n & 255) + 80);
+  return "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
+}
+function mixHex(a, b, t) {
+  t = Math.max(0, Math.min(1, t));
+  const pa = parseInt(a.slice(1), 16);
+  const pb = parseInt(b.slice(1), 16);
+  const ch = (shift) => Math.round(((pa >> shift) & 255) + ((((pb >> shift) & 255) - ((pa >> shift) & 255)) * t));
+  return "#" + [ch(16), ch(8), ch(0)].map((v) => v.toString(16).padStart(2, "0")).join("");
+}
+function vpdColor(kpa, low, high) {
+  return mixHex("#1a6b3c", "#c16b64", (kpa - low) / Math.max(0.01, high - low));
+}
+function phColor(ph) {
+  const stops = [[4.5, "#c16b64"], [5.5, "#c6b15e"], [7.0, "#1a6b3c"], [8.5, "#6e92b0"]];
+  if (ph <= stops[0][0]) return stops[0][1];
+  for (let i = 1; i < stops.length; i++) {
+    if (ph <= stops[i][0]) {
+      const t = (ph - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0]);
+      return mixHex(stops[i - 1][1], stops[i][1], t);
+    }
+  }
+  return stops[stops.length - 1][1];
+}
+function ecColor(ec) {
+  return mixHex("#f6d5de", "#ff3b8d", (ec - 0.8) / 1.6);
+}
+function inkOn(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const y = ((n >> 16) & 255) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114;
+  return y > 120000 ? "#120910" : "#f4f1f6";
+}
 function paintPill(id, on, color) {
   const el = document.getElementById(id);
   el.classList.toggle("on", on);
@@ -556,31 +883,52 @@ function paintPill(id, on, color) {
 function render() {
   const p = stages[s.stage];
   const kpa = vpd();
-  let zone = "OPTIMAL", zc = p.color;
-  if (kpa < p.vpd[0]) { zone = "ZU FEUCHT"; zc = "#2bbbad"; }
-  else if (kpa > p.vpd[1]) { zone = "ZU TROCKEN"; zc = "#ff4d6a"; }
+  let zone = "OPTIMAL";
+  if (kpa < p.vpd[0]) zone = "ZU FEUCHT";
+  else if (kpa > p.vpd[1]) zone = "ZU TROCKEN";
+  const zc = vpdColor(kpa, p.vpd[0], p.vpd[1]);
   document.getElementById("stagePill").textContent = `${p.name}  Tag ${s.day}`;
   document.getElementById("stagePill").style.background = p.color;
+  document.getElementById("stagePill").style.color = inkOn(p.color);
   const hh = String(Math.floor(s.minute / 60)).padStart(2, "0");
   const mm = String(s.minute % 60).padStart(2, "0");
   document.getElementById("clock").textContent = `${hh}:${mm}`;
   document.getElementById("tabKlima").classList.toggle("on", s.page === "klima");
   document.getElementById("tabSet").classList.toggle("on", s.page === "settings");
+  document.getElementById("tabNotes").classList.toggle("on", s.page === "notes");
+  document.getElementById("calBtn").classList.toggle("on", s.page === "calendar");
   document.getElementById("tabKlima").style.background = s.page === "klima" ? p.color : "#2a1828";
   document.getElementById("tabSet").style.background = s.page === "settings" ? p.color : "#2a1828";
-  document.getElementById("tabKlima").style.color = s.page === "klima" ? "#120910" : "#fff6f8";
-  document.getElementById("tabSet").style.color = s.page === "settings" ? "#120910" : "#fff6f8";
+  document.getElementById("tabNotes").style.background = s.page === "notes" ? p.color : "#2a1828";
+  document.getElementById("calBtn").style.background = s.page === "calendar" ? p.color : "#2a1828";
+  document.getElementById("tabKlima").style.color = s.page === "klima" ? inkOn(p.color) : "#fff6f8";
+  document.getElementById("tabSet").style.color = s.page === "settings" ? inkOn(p.color) : "#fff6f8";
+  document.getElementById("tabNotes").style.color = s.page === "notes" ? inkOn(p.color) : "#fff6f8";
+  document.getElementById("calBtn").style.color = s.page === "calendar" ? inkOn(p.color) : "#eef2f6";
   document.getElementById("klima").classList.toggle("hidden", s.page !== "klima");
   document.getElementById("settings").classList.toggle("hidden", s.page !== "settings");
+  document.getElementById("notes").classList.toggle("hidden", s.page !== "notes");
+  document.getElementById("calendar").classList.toggle("hidden", s.page !== "calendar");
   document.getElementById("vpdNum").textContent = kpa.toFixed(2);
   document.getElementById("vpdNum").style.color = zc;
   document.getElementById("vpdZone").textContent = zone;
   document.getElementById("vpdZone").style.color = zc;
   document.getElementById("vpdZiel").textContent = `Ziel ${p.vpd[0].toFixed(2)}-${p.vpd[1].toFixed(2)}`;
-  document.getElementById("co2").textContent = `CO2 ${s.co2} ppm`;
   document.getElementById("tempVal").textContent = `${s.temp.toFixed(1)} C`;
   document.getElementById("rhVal").textContent = `${Math.round(s.rh)} %`;
   document.getElementById("soilVal").textContent = `${Math.round(s.soil)} %`;
+  const phc = phColor(s.ph);
+  document.getElementById("phVal").textContent = s.ph.toFixed(1);
+  document.getElementById("phVal").style.color = phc;
+  document.getElementById("phKicker").style.color = phc;
+  document.getElementById("phZiel").textContent = `Ziel ${(s.phTarget / 10).toFixed(1)}`;
+  document.getElementById("phDial").dataset.color = phc;
+  const ecc = ecColor(s.ec);
+  document.getElementById("ecVal").textContent = s.ec.toFixed(1);
+  document.getElementById("ecVal").style.color = ecc;
+  document.getElementById("ecKicker").style.color = ecc;
+  document.getElementById("ecZiel").textContent = `Ziel ${(s.ecTarget / 10).toFixed(1)} mS`;
+  document.getElementById("ecDial").dataset.color = ecc;
   document.getElementById("lightVal").textContent = `${s.lightOn ? s.light : 0} %`;
   const sprayPct = s.pumpEnabled ? (s.spraying ? (s.spraySec - s.phaseLeft) / s.spraySec : 1) : 0;
   const pausePct = s.pumpEnabled && !s.spraying ? (s.pauseSec - s.phaseLeft) / s.pauseSec : 0;
@@ -588,93 +936,124 @@ function render() {
   const pauseTxt = s.pumpEnabled && !s.spraying
     ? Math.floor(pauseLeft / 60) + ":" + String(pauseLeft % 60).padStart(2, "0")
     : (s.pauseSec / 60) + "m";
-  ring("ringSpray", sprayPct, "#ff6d6d", "");
-  ring("ringPause", pausePct, "#2bbbad", "");
-  ring("ringLight", s.lightOn ? s.light / 100 : 0, "#f0b429", "");
-  ring("ringExhaust", s.exhaustOn ? s.exhaust / 100 : 0, "#2bbbad", "");
-  ring("ringFan", s.fanOn ? 1 : 0, "#7c6cf0", "");
+  ring("ringSpray", sprayPct, "#6e92b0", "");
+  ring("ringPause", pausePct, "#a07850", "");
+  ring("ringLight", s.lightOn ? s.light / 100 : 0, "#c6b15e", "");
+  ring("ringExhaust", s.exhaustOn ? s.exhaust / 100 : 0, "#6e92b0", "");
+  ring("ringFan", s.fanOn ? 1 : 0, "#8a96a3", "");
   document.getElementById("sprayState").textContent = (s.spraying ? s.phaseLeft : s.spraySec) + "s";
   document.getElementById("pauseState").textContent = pauseTxt;
   document.getElementById("lightState").textContent = (s.lightOn ? s.light : 0) + " %";
   document.getElementById("exState").textContent = (s.exhaustOn ? s.exhaust : 0) + " %";
   document.getElementById("fanState").textContent = s.fanOn ? "An" : "Aus";
-  document.getElementById("pumpState").textContent = !s.pumpEnabled ? "Aus" : (s.pumpOn ? "Sprüht" : "Pause");
+  const blocked = s.soil < s.minLevel || (s.dryArmed && s.dryTrip);
+  document.getElementById("pumpState").textContent = !s.pumpEnabled ? "Aus" : (s.dryTrip ? "Trockenlauf" : (s.soil < s.minLevel ? "Leer" : (s.pumpOn ? "Sprüht" : "Pause")));
+  const levelAlarm = s.soil < s.minLevel;
+  const dryAlarm = s.dryArmed && s.dryTrip;
+  document.getElementById("chipLevel").classList.toggle("alarm", levelAlarm);
+  document.getElementById("lvBox").classList.toggle("alarm", levelAlarm);
+  document.getElementById("dryRow").classList.toggle("alarm", dryAlarm);
+  document.getElementById("btnPump").classList.toggle("alarm", dryAlarm);
   const mark = (id, on, glow) => {
     const el = document.getElementById(id);
     el.classList.toggle("on", on);
     el.style.setProperty("--glow", glow);
   };
   document.getElementById("statSpray").classList.toggle("live", s.pumpOn);
-  document.getElementById("statSpray").style.setProperty("--glow", "#ff6d6d");
-  document.getElementById("statPause").classList.toggle("live", s.pumpEnabled && !s.spraying && s.soil < 82);
-  document.getElementById("statPause").style.setProperty("--glow", "#2bbbad");
-  mark("btnLight", s.lightOn, "#f0b429");
-  mark("btnExhaust", s.exhaustOn, "#2bbbad");
-  mark("btnFan", s.fanOn, "#7c6cf0");
-  mark("btnPump", s.pumpEnabled, "#ff6d6d");
-  document.getElementById("vpdKicker").textContent = s.ai ? "VPD  KI-MODUS" : "VPD  BLATT-KLIMA";
+  document.getElementById("statSpray").style.setProperty("--glow", "#6e92b0");
+  document.getElementById("statPause").classList.toggle("live", s.pumpEnabled && !s.spraying && !blocked);
+  document.getElementById("statPause").style.setProperty("--glow", "#a07850");
+  mark("btnLight", s.lightOn, "#c6b15e");
+  mark("btnExhaust", s.exhaustOn, "#6e92b0");
+  mark("btnFan", s.fanOn, "#8a96a3");
+  mark("btnPump", s.pumpEnabled, "#a07850");
+  document.getElementById("vpdKicker").textContent = "VPD";
   const goal = (p.vpd[0] + p.vpd[1]) / 2;
   const aiStatus = document.getElementById("aiStatus");
-  if (!s.ai) aiStatus.textContent = `Ziel ${goal.toFixed(2)} kPa. Der Abluft-Schieber beendet den KI-Modus.`;
+  if (!s.ai) aiStatus.textContent = `Ziel ${goal.toFixed(2)} kPa. Der Abluft-Kreis beendet den KI-Modus.`;
   else if (s.aiSamples < 12) aiStatus.textContent = `Lernt das Zelt. Abluft ${s.exhaust} %. ${run.ai} Korrekturen.`;
   else aiStatus.textContent = `Hält VPD ${goal.toFixed(2)}. Abluft ${s.exhaust} %. ${run.ai} Korrekturen.`;
   document.getElementById("sprayLbl").textContent = `${s.spraySec} s`;
   document.getElementById("pauseLbl").textContent = `${s.pauseSec / 60} min`;
   document.getElementById("pumpSub").textContent = `${run.sprays} Stöße, ${run.spray} s`;
-  document.getElementById("statLight").textContent = "an " + fmtDur(run.light);
-  document.getElementById("statExhaust").textContent = "an " + fmtDur(run.ex);
+  document.getElementById("statLed").textContent = "an " + fmtDur(run.light);
+  document.getElementById("statEx").textContent = "an " + fmtDur(run.ex);
   document.getElementById("statFan").textContent = "an " + fmtDur(run.fan);
-  document.getElementById("statLed").textContent = `Schnitt ${avg(hist.led)} %`;
-  document.getElementById("statEx").textContent = `Schnitt ${avg(hist.ex)} %`;
   document.getElementById("statBr").textContent = `Schnitt ${avg(hist.br)} %`;
-  spark("sparkLed", hist.led, "#ff6d6d");
-  spark("sparkEx", hist.ex, "#2bbbad");
-  spark("sparkBr", hist.br, "#f0b429");
-  spark("sparkLight", hist.light, "#f0b429");
-  spark("sparkFanEx", hist.exh, "#2bbbad");
-  spark("sparkFan", hist.fan, "#7c6cf0");
-  spark("sparkPump", hist.pump, "#ff6d6d");
-  spark("sparkVpd", hist.vpd, "#ff6d6d");
-  spark("sparkTemp", hist.temp, "#f0b429");
-  spark("sparkRh", hist.rh, "#2bbbad");
-  spark("sparkSoil", hist.soil, "#7c6cf0");
-  spark("sparkLux", hist.lux, "#ff6d6d");
-  sparkAreas("sparkClimate", [
-    [hist.rh, "#2bbbad"],
-    [hist.temp, "#f0b429"],
-    [hist.vpd, "#ff6d6d"],
-  ]);
+  const screen = 0.55 + 0.5 * ((s.bright - 20) / 235);
+  document.getElementById("panel").style.filter = "brightness(" + screen.toFixed(3) + ")";
+  document.getElementById("statLv").textContent = `ist ${Math.round(s.soil)} %`;
+  document.getElementById("statRoot").textContent = `ist ${s.root.toFixed(1)} °C`;
+  document.getElementById("statBar").textContent = `ist ${s.pressure.toFixed(1)} bar`;
+  document.getElementById("statPh").textContent = `ist ${s.ph.toFixed(1)}`;
+  document.getElementById("statEc").textContent = `ist ${s.ec.toFixed(1)} mS`;
+  const dryStat = document.getElementById("dryStat");
+  if (!s.dryArmed) dryStat.textContent = "Schutz aus. Pumpe läuft ohne Druckprüfung.";
+  else if (s.dryTrip) dryStat.textContent = "Trockenlauf. Pumpe gesperrt, kein Druck.";
+  else dryStat.textContent = "Sensor ok. Pumpe aus, wenn der Druck unter 1,5 bar bleibt.";
+  spark("sparkLed", hist.led, "#c6b15e");
+  spark("sparkEx", hist.ex, "#6e92b0");
+  spark("sparkBr", hist.br, "#c6b15e");
+  spark("sparkFan", hist.fan, "#8a96a3");
+  spark("sparkPump", hist.pump, "#a07850");
+  spark("sparkLv", hist.soil, "#a07850");
+  spark("sparkRoot", hist.root, "#c16b64");
+  spark("sparkBar", hist.bar, "#6e92b0");
+  spark("sparkPh", hist.ph, phc);
+  spark("sparkEc", hist.ec, ecc);
+  spark("sparkPhDash", hist.ph, phc);
+  spark("sparkEcDash", hist.ec, ecc);
+  spark("sparkVpd", hist.vpd, "#b08980");
+  spark("sparkTemp", hist.temp, "#c16b64");
+  spark("sparkRh", hist.rh, "#6e92b0");
+  spark("sparkSoil", hist.soil, "#a07850");
+  spark("sparkLux", hist.lux, "#c6b15e");
+  sparkMany("sparkClimate", [
+    [hist.rh, "#6e92b0"],
+    [hist.temp, "#c16b64"],
+    [hist.vpd, "#b08980"],
+  ], 1.4);
   const status = document.getElementById("intervalStatus");
   if (!s.pumpEnabled) status.textContent = `${s.spraySec} s sprühen, dann ${s.pauseSec / 60} min aus`;
-  else if (s.soil >= 82) status.textContent = "Stopp bei 82 %, Substrat voll";
-  else if (s.spraying) status.textContent = `Sprüht noch ${s.phaseLeft} s`;
+  else if (s.dryTrip) status.textContent = "Trockenlaufschutz: Pumpe gesperrt";
+  else if (s.soil < s.minLevel) status.textContent = `Füllstand ${Math.round(s.soil)} % unter Minimum ${s.minLevel} %`;
+  else if (s.spraying) status.textContent = `Sprüht noch ${s.phaseLeft} s, ${s.pressure.toFixed(1)} bar`;
   else status.textContent = `Pause noch ${Math.floor(s.phaseLeft / 60)}:${String(s.phaseLeft % 60).padStart(2, "0")}`;
   status.textContent += ` · ${run.sprays} Stöße`;
-  document.getElementById("dayLbl").textContent = `Tag ${s.day}`;
-  document.getElementById("targetLine").textContent =
-    `Ziel ${p.temp.toFixed(0)} C   ${p.rh.toFixed(0)} %   VPD ${p.vpd[0].toFixed(2)}-${p.vpd[1].toFixed(2)}   ${p.schedule}`;
+  const dayLbl = document.getElementById("dayLbl");
+  dayLbl.textContent = `Tag ${s.day}`;
+  const timeColor = accentText(p.color);
+  dayLbl.style.color = timeColor;
+  document.getElementById("targetLine").innerHTML =
+    `Ziel ${p.temp.toFixed(0)} C   ${p.rh.toFixed(0)} %   VPD ${p.vpd[0].toFixed(2)}-${p.vpd[1].toFixed(2)}   <span style="color:${timeColor}">${p.schedule}</span>`;
   const phases = document.getElementById("phases");
   phases.innerHTML = stages.map((st, i) =>
-    `<button class="phase${i === s.stage ? " on" : ""}" data-i="${i}" type="button" style="border-color:${st.color};background:${i === s.stage ? st.color : "#2a1828"};color:${i === s.stage ? "#120910" : "#fff6f8"}">${st.name}</button>`
+    `<button class="phase${i === s.stage ? " on" : ""}" data-i="${i}" type="button" style="border-color:${st.color};background:${i === s.stage ? st.color : "#2a1828"};color:${i === s.stage ? inkOn(st.color) : "#fff6f8"}">${st.name}</button>`
   ).join("");
   phases.querySelectorAll("button").forEach((b) => b.onclick = () => {
     s.stage = Number(b.dataset.i);
     const st = stages[s.stage];
     s.temp = st.temp;
     s.rh = st.rh;
+    s.ecTarget = st.ec;
     render();
   });
-  document.getElementById("led").value = s.light;
-  document.getElementById("ex").value = s.exhaust;
-  document.getElementById("br").value = s.bright;
-  document.getElementById("ledPct").textContent = `${s.light} %`;
-  document.getElementById("exPct").textContent = `${s.exhaust} %`;
-  document.getElementById("brPct").textContent = `${Math.round(s.bright * 100 / 255)} %`;
-  paintSwitch("swLight", s.lightOn, "#ff6d6d");
-  paintSwitch("swExhaust", s.exhaustOn, "#2bbbad");
-  paintSwitch("swFan", s.fanOn, "#ff6d6d");
-  paintSwitch("swPump", s.pumpEnabled, "#ff7a93");
-  paintSwitch("swAi", s.ai, "#ff6d6d");
+  paintDial("led", s.light, s.light + " %", s.lightOn ? "An" : "Aus");
+  paintDial("ex", s.exhaust, s.exhaust + " %", s.exhaustOn ? "An" : "Aus");
+  paintDial("fanDial", s.fanOn ? 1 : 0, s.fanOn ? "An" : "Aus");
+  paintDial("pumpDial", s.pumpEnabled ? 1 : 0, s.pumpEnabled ? "An" : "Aus");
+  paintDial("br", s.bright, Math.round(s.bright * 100 / 255) + " %");
+  paintDial("lv", s.minLevel, s.minLevel + " %", "Min");
+  paintDial("rootDial", s.rootTarget, s.rootTarget + "°", "Ziel");
+  paintDial("barDial", s.barTarget, (s.barTarget / 10).toFixed(1), "bar");
+  paintDial("phDial", s.phTarget, (s.phTarget / 10).toFixed(1), "Ziel");
+  paintDial("ecDial", s.ecTarget, (s.ecTarget / 10).toFixed(1), "mS");
+  paintSwitch("swDry", s.dryArmed, s.dryTrip ? "#c16b64" : "#6e92b0");
+  paintSwitch("swAi", s.ai, "#b08980");
+  paintSwitch("swWifi", s.wifiOn, "#6e92b0");
+  paintSwitch("swBt", s.btOn, "#8a96a3");
+  document.getElementById("wifiStat").textContent = s.wifiOn ? "Wi-Fi 6 an" : "Wi-Fi aus";
+  document.getElementById("btStat").textContent = s.btOn ? "Sichtbar für die Einrichtung" : "Bluetooth aus";
 }
 function setAi(on) {
   s.ai = on;
@@ -687,16 +1066,114 @@ function setAi(on) {
 function setPump(on) {
   s.pumpEnabled = on;
   if (on) {
+    s.dryTrip = false;
+    run.dryLow = 0;
     s.spraying = true;
     s.phaseLeft = s.spraySec;
-    s.pumpOn = s.soil < 82;
+    s.pumpOn = s.soil >= s.minLevel;
   } else {
     s.pumpOn = false;
   }
 }
 document.getElementById("tabKlima").onclick = () => { s.page = "klima"; render(); };
 document.getElementById("tabSet").onclick = () => { s.page = "settings"; render(); };
+document.getElementById("tabNotes").onclick = () => { s.page = "notes"; render(); };
+document.getElementById("calBtn").onclick = () => { s.page = "calendar"; render(); paintCalendar(); };
+const calMonths = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+const calWd = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+const today = new Date();
+let calView = new Date(today.getFullYear(), today.getMonth(), 1);
+let calSel = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+function calKey(d) {
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function loadCal() {
+  try { return JSON.parse(localStorage.getItem("grow-cal") || "{}"); }
+  catch (e) { return {}; }
+}
+function saveCal(data) { localStorage.setItem("grow-cal", JSON.stringify(data)); }
+function esc(text) {
+  return text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
+}
+function paintCalendar() {
+  const data = loadCal();
+  const accent = stages[s.stage].color;
+  document.getElementById("calBtn").textContent = today.getDate() + ". " + calMonths[today.getMonth()].slice(0, 3);
+  document.getElementById("calTitle").textContent = calMonths[calView.getMonth()] + " " + calView.getFullYear();
+  const first = new Date(calView.getFullYear(), calView.getMonth(), 1);
+  const start = (first.getDay() + 6) % 7;
+  const count = new Date(calView.getFullYear(), calView.getMonth() + 1, 0).getDate();
+  let html = calWd.map((d) => `<span class="wd">${d}</span>`).join("");
+  for (let i = 0; i < start; i++) html += "<span></span>";
+  for (let day = 1; day <= count; day++) {
+    const d = new Date(calView.getFullYear(), calView.getMonth(), day);
+    const key = calKey(d);
+    const cls = ["day"];
+    if (key === calKey(calSel)) cls.push("on");
+    if (key === calKey(today)) cls.push("today");
+    if ((data[key] || []).length) cls.push("mark");
+    html += `<button type="button" class="${cls.join(" ")}" data-day="${day}">${day}</button>`;
+  }
+  const grid = document.getElementById("calGrid");
+  grid.innerHTML = html;
+  grid.querySelectorAll("button").forEach((b) => {
+    if (b.classList.contains("on")) {
+      b.style.background = accent;
+      b.style.color = inkOn(accent);
+    }
+    b.onclick = () => {
+      calSel = new Date(calView.getFullYear(), calView.getMonth(), Number(b.dataset.day));
+      paintCalendar();
+    };
+  });
+  const key = calKey(calSel);
+  document.getElementById("calDayTitle").textContent = calSel.getDate() + ". " + calMonths[calSel.getMonth()] + " " + calSel.getFullYear();
+  const items = data[key] || [];
+  const list = document.getElementById("calList");
+  list.innerHTML = items.length
+    ? items.map((t, i) => `<li><span>${esc(t)}</span><button type="button" data-i="${i}" aria-label="Löschen">×</button></li>`).join("")
+    : `<li class="empty">Keine Termine</li>`;
+  list.querySelectorAll("button").forEach((b) => b.onclick = () => {
+    const all = loadCal();
+    all[key].splice(Number(b.dataset.i), 1);
+    if (!all[key].length) delete all[key];
+    saveCal(all);
+    paintCalendar();
+  });
+}
+document.getElementById("calPrev").onclick = () => {
+  calView = new Date(calView.getFullYear(), calView.getMonth() - 1, 1);
+  paintCalendar();
+};
+document.getElementById("calNext").onclick = () => {
+  calView = new Date(calView.getFullYear(), calView.getMonth() + 1, 1);
+  paintCalendar();
+};
+document.getElementById("calForm").onsubmit = (ev) => {
+  ev.preventDefault();
+  const input = document.getElementById("calInput");
+  const text = input.value.trim();
+  if (!text) return;
+  const all = loadCal();
+  const key = calKey(calSel);
+  all[key] = all[key] || [];
+  all[key].push(text);
+  saveCal(all);
+  input.value = "";
+  paintCalendar();
+};
+paintCalendar();
+const notePad = document.getElementById("notePad");
+notePad.value = localStorage.getItem("grow-notes") || "";
+notePad.addEventListener("input", () => localStorage.setItem("grow-notes", notePad.value));
 document.getElementById("swAi").onclick = () => { setAi(!s.ai); render(); };
+document.getElementById("swWifi").onclick = () => { s.wifiOn = !s.wifiOn; render(); };
+document.getElementById("swBt").onclick = () => { s.btOn = !s.btOn; render(); };
+document.getElementById("swDry").onclick = () => {
+  s.dryArmed = !s.dryArmed;
+  if (!s.dryArmed) { s.dryTrip = false; run.dryLow = 0; }
+  render();
+};
 document.getElementById("sprayMinus").onclick = () => { s.spraySec = Math.max(1, s.spraySec - 1); if (s.spraying && s.phaseLeft > s.spraySec) s.phaseLeft = s.spraySec; render(); };
 document.getElementById("sprayPlus").onclick = () => { s.spraySec = Math.min(30, s.spraySec + 1); render(); };
 document.getElementById("pauseMinus").onclick = () => { const m = Math.max(1, s.pauseSec / 60 - 1); s.pauseSec = m * 60; if (!s.spraying && s.phaseLeft > s.pauseSec) s.phaseLeft = s.pauseSec; render(); };
@@ -707,17 +1184,70 @@ document.getElementById("btnFan").onclick = () => { s.fanOn = !s.fanOn; render()
 document.getElementById("btnPump").onclick = () => { setPump(!s.pumpEnabled); render(); };
 document.getElementById("dayMinus").onclick = () => { s.day = Math.max(1, s.day - 1); render(); };
 document.getElementById("dayPlus").onclick = () => { s.day = Math.min(120, s.day + 1); render(); };
-document.getElementById("led").oninput = (e) => { s.light = Number(e.target.value); s.lightOn = s.light > 0; render(); };
-document.getElementById("ex").oninput = (e) => { s.ai = false; s.exhaust = Number(e.target.value); s.exhaustOn = s.exhaust > 0; render(); };
-document.getElementById("br").oninput = (e) => { s.bright = Number(e.target.value); render(); };
-["swLight", "swExhaust", "swFan", "swPump"].forEach((id, i) => {
-  document.getElementById(id).onclick = () => {
-    const key = ["lightOn", "exhaustOn", "fanOn", "pumpEnabled"][i];
-    if (key === "pumpEnabled") setPump(!s.pumpEnabled);
-    else s[key] = !s[key];
-    render();
+function paintDial(id, value, label, sub) {
+  const el = document.getElementById(id);
+  const min = Number(el.dataset.min);
+  const max = Number(el.dataset.max);
+  const color = el.dataset.color;
+  const off = sub === "Aus" || label === "Aus";
+  const p = Math.max(0, Math.min(1, (value - min) / (max - min)));
+  const r = 30, c = 2 * Math.PI * r;
+  const dash = (c * p).toFixed(2);
+  const gap = (c - c * p).toFixed(2);
+  const stroke = off ? "#465066" : color;
+  const mainY = sub ? 40 : 48;
+  const subText = sub
+    ? `<text x="42" y="56" text-anchor="middle" fill="${sub === "An" ? color : "#9aa3b2"}" font-size="11" font-weight="700" font-family="Inter, sans-serif">${sub}</text>`
+    : "";
+  el.innerHTML =
+    `<svg viewBox="0 0 84 84">` +
+    `<circle cx="42" cy="42" r="30" fill="none" stroke="#2a3142" stroke-width="7"/>` +
+    `<circle cx="42" cy="42" r="30" fill="none" stroke="${stroke}" stroke-width="7" stroke-linecap="round" ` +
+    `stroke-dasharray="${dash} ${gap}" transform="rotate(-90 42 42)"/>` +
+    `<text x="42" y="${mainY}" text-anchor="middle" fill="${off ? "#c5ccd6" : "#f4f1ea"}" font-size="15" font-weight="700" font-family="Inter, sans-serif">${label}</text>` +
+    subText +
+    `</svg>`;
+}
+function dialValue(el, ev) {
+  const box = el.getBoundingClientRect();
+  const cx = box.left + box.width / 2;
+  const cy = box.top + box.height / 2;
+  let ang = Math.atan2(ev.clientY - cy, ev.clientX - cx) + Math.PI / 2;
+  if (ang < 0) ang += Math.PI * 2;
+  const min = Number(el.dataset.min);
+  const max = Number(el.dataset.max);
+  return Math.round(min + (ang / (Math.PI * 2)) * (max - min));
+}
+function bindDial(id, onValue, onToggle) {
+  const el = document.getElementById(id);
+  el.onpointerdown = (ev) => {
+    const box = el.getBoundingClientRect();
+    const dx = ev.clientX - (box.left + box.width / 2);
+    const dy = ev.clientY - (box.top + box.height / 2);
+    const inside = !onValue || Math.hypot(dx, dy) / (box.width / 2) < 0.5;
+    el._tap = inside;
+    if (inside) return;
+    onValue(dialValue(el, ev));
+    try { el.setPointerCapture(ev.pointerId); } catch (err) {}
   };
-});
+  el.onpointermove = (ev) => {
+    if (onValue && el.hasPointerCapture(ev.pointerId)) onValue(dialValue(el, ev));
+  };
+  el.onpointerup = () => {
+    if (el._tap && onToggle) onToggle();
+    el._tap = false;
+  };
+}
+bindDial("led", (v) => { s.light = v; s.lightOn = v > 0; render(); }, () => { s.lightOn = !s.lightOn; render(); });
+bindDial("ex", (v) => { s.ai = false; s.exhaust = v; s.exhaustOn = v > 0; render(); }, () => { s.ai = false; s.exhaustOn = !s.exhaustOn; render(); });
+bindDial("br", (v) => { s.bright = v; render(); });
+bindDial("fanDial", null, () => { s.fanOn = !s.fanOn; render(); });
+bindDial("pumpDial", null, () => { setPump(!s.pumpEnabled); render(); });
+bindDial("lv", (v) => { s.minLevel = v; render(); });
+bindDial("rootDial", (v) => { s.rootTarget = v; render(); });
+bindDial("barDial", (v) => { s.barTarget = v; render(); });
+bindDial("phDial", (v) => { s.phTarget = v; render(); });
+bindDial("ecDial", (v) => { s.ecTarget = v; render(); });
 let tick = 0;
 setInterval(() => {
   tick += 1;
@@ -742,19 +1272,30 @@ setInterval(() => {
   s.temp += (targetT - s.temp) * 0.18;
   s.rh += (targetH - s.rh) * 0.18;
   s.rh = Math.max(20, Math.min(95, s.rh));
-  if (!s.pumpEnabled || s.soil >= 82) {
+  const levelGoal = 62 + 3 * Math.sin(t * 0.05);
+  s.soil += (levelGoal - s.soil) * 0.05;
+  s.soil = Math.max(8, Math.min(96, s.soil));
+  const rootGoal = s.rootTarget - (s.pumpOn ? 0.3 : 0) + 0.12 * Math.sin(t * 0.2);
+  s.root += (rootGoal - s.root) * 0.15;
+  const blockedNow = s.soil < s.minLevel || (s.dryArmed && s.dryTrip);
+  if (!s.pumpEnabled || blockedNow) {
     s.pumpOn = false;
-    if (s.soil >= 82) s.soil = 82;
   } else {
     s.pumpOn = s.spraying;
-    if (s.pumpOn) s.soil += 0.2;
     if (s.phaseLeft > 0) s.phaseLeft -= 1;
     if (s.phaseLeft === 0) {
       s.spraying = !s.spraying;
       s.phaseLeft = s.spraying ? s.spraySec : s.pauseSec;
     }
   }
-  if (!s.pumpOn) s.soil = Math.max(38, s.soil - 0.015);
+  const pressureGoal = s.pumpOn ? s.barTarget / 10 : 0.3;
+  s.pressure += (pressureGoal - s.pressure) * (s.pumpOn ? 0.6 : 0.25);
+  if (s.dryArmed && s.pumpEnabled && s.soil >= s.minLevel && s.spraying && s.pressure < 1.5) {
+    run.dryLow += 1;
+    if (run.dryLow >= 3) s.dryTrip = true;
+  } else run.dryLow = 0;
+  s.ph += (s.phTarget / 10 - s.ph) * 0.1;
+  s.ec += (s.ecTarget / 10 - s.ec) * 0.1;
   if (s.lightOn) run.light += 1;
   if (s.exhaustOn) run.ex += 1;
   if (s.fanOn) run.fan += 1;
@@ -769,11 +1310,15 @@ setInterval(() => {
   pushHist(hist.light, s.lightOn ? 100 : 0);
   pushHist(hist.exh, s.exhaustOn ? 100 : 0);
   pushHist(hist.fan, s.fanOn ? 100 : 0);
-  pushHist(hist.pump, s.pumpOn ? 100 : Math.round(s.soil));
+  pushHist(hist.pump, s.pumpOn ? 100 : 0);
   pushHist(hist.vpd, Math.round(vpd() * 50));
   pushHist(hist.temp, Math.max(0, Math.min(100, (s.temp - 15) * 5)));
   pushHist(hist.rh, s.rh);
   pushHist(hist.soil, s.soil);
+  pushHist(hist.root, (s.root - 14) * 10);
+  pushHist(hist.bar, s.pressure / 8 * 100);
+  pushHist(hist.ph, (s.ph - 5) * 50);
+  pushHist(hist.ec, s.ec / 3 * 100);
   pushHist(hist.lux, s.lightOn ? s.light : 0);
   s.co2 = Math.round(580 + (s.lightOn ? 80 : 140) + 28 * Math.sin(t * 0.09));
   s.minute = (s.minute + 1) % 1440;
@@ -784,12 +1329,55 @@ function fit() {
   document.getElementById("panel").style.transform = "scale(" + scale + ")";
 }
 window.addEventListener("resize", fit);
+function wxIcon(code) {
+  const sun = `<circle cx="8" cy="8" r="2.2" fill="#c6b15e"/><g stroke="#c6b15e" stroke-width="1.2" stroke-linecap="round"><path d="M8 1.4v1.8M8 12.8v1.8M1.4 8h1.8M12.8 8h1.8M3.2 3.2l1.3 1.3M11.5 11.5l1.3 1.3M12.8 3.2l-1.3 1.3M4.5 11.5l-1.3 1.3"/></g>`;
+  const cloud = `<path fill="#9aa6b4" d="M4.2 11.2h7.2a2.3 2.3 0 0 0 .3-4.6 2.8 2.8 0 0 0-5.4-.6 2 2 0 0 0-2.1 5.2z"/>`;
+  const rain = `<path fill="#6e92b0" d="M6.2 12.6l-.6 1.6M8.4 12.6l-.6 1.6M10.6 12.6l-.6 1.6" stroke="#6e92b0" stroke-width="1.1" stroke-linecap="round"/>`;
+  let body = cloud;
+  if (code === 0) body = sun;
+  else if (code === 1 || code === 2) body = `<g transform="translate(4,-1) scale(0.62)">${sun}</g>${cloud}`;
+  else if (code >= 51 && code <= 67) body = cloud + rain;
+  else if (code >= 71 && code <= 77) body = cloud + `<g fill="#d5dde6"><circle cx="6" cy="13.2" r="0.7"/><circle cx="8.4" cy="14" r="0.7"/><circle cx="10.8" cy="13.2" r="0.7"/></g>`;
+  else if (code >= 80 && code <= 82) body = cloud + rain;
+  else if (code >= 95) body = cloud + `<path d="M8.2 12.2l-1.2 2.2h1.4l-.8 2" fill="none" stroke="#c6b15e" stroke-width="1.1" stroke-linejoin="round"/>`;
+  else if (code === 45 || code === 48) body = cloud + `<path d="M3 13.4h10M4 14.8h8" stroke="#9aa6b4" stroke-width="1" stroke-linecap="round"/>`;
+  return `<svg viewBox="0 0 16 16">${body}</svg>`;
+}
+const wxNames = {
+  0: "Klar", 1: "Heiter", 2: "Teils bewölkt", 3: "Bedeckt",
+  45: "Nebel", 48: "Nebel",
+  51: "Niesel", 53: "Niesel", 55: "Niesel",
+  61: "Regen", 63: "Regen", 65: "Starkregen",
+  71: "Schnee", 73: "Schnee", 75: "Schnee",
+  80: "Schauer", 81: "Schauer", 82: "Schauer",
+  95: "Gewitter", 96: "Gewitter", 99: "Gewitter",
+};
+function loadWeather() {
+  const el = document.getElementById("wxCond");
+  fetch("https://api.open-meteo.com/v1/forecast?latitude=49.8728&longitude=8.6512&current=temperature_2m,relative_humidity_2m,weather_code&timezone=Europe%2FBerlin")
+    .then((r) => r.json())
+    .then((j) => {
+      const t = Math.round(j.current.temperature_2m);
+      const rh = Math.round(j.current.relative_humidity_2m);
+      const code = j.current.weather_code;
+      const name = wxNames[code] || "Wetter";
+      document.getElementById("wxIcon").innerHTML = wxIcon(code);
+      el.textContent = name + "  " + t + " °C   " + rh + " %";
+    })
+    .catch(() => { el.textContent = "Wetter nicht erreichbar"; });
+}
+loadWeather();
+setInterval(loadWeather, 10 * 60 * 1000);
 fit();
 for (let i = 0; i < 32; i++) {
   const w = Math.sin(i / 4.2);
   pushHist(hist.temp, 42 + w * 16);
   pushHist(hist.rh, 68 + Math.cos(i / 3.4) * 14);
-  pushHist(hist.soil, 58 + Math.sin(i / 6) * 8);
+  pushHist(hist.soil, 62 + Math.sin(i / 6) * 4);
+  pushHist(hist.root, 54 + Math.sin(i / 5) * 6);
+  pushHist(hist.bar, 78);
+  pushHist(hist.ph, 40);
+  pushHist(hist.ec, 46);
   pushHist(hist.lux, 72 + Math.sin(i / 5) * 8);
   pushHist(hist.vpd, 34 + Math.sin(i / 2.6) * 18);
   pushHist(hist.led, 80);

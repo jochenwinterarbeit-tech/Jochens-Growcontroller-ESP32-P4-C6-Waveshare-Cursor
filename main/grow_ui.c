@@ -12,14 +12,15 @@
 #define COL_TEXT_MAIN    lv_color_hex(0xFFF6F8)
 #define COL_TEXT_MUTED   lv_color_hex(0xD7B0C0)
 
-#define COL_TEMP_CORAL   lv_color_hex(0xFF4D6A)
-#define COL_RH_CYAN      lv_color_hex(0x2EE6D6)
-#define COL_SOIL_TEAL    lv_color_hex(0xFF7A93)
-#define COL_LIGHT_AMBER  lv_color_hex(0xC084FC)
-#define COL_VPD_OK       lv_color_hex(0xC084FC)
-#define COL_VPD_LOW      lv_color_hex(0x2EE6D6)
-#define COL_VPD_HIGH     lv_color_hex(0xFF4D6A)
-#define COL_FLOWER_PLUM  lv_color_hex(0xFF4D6A)
+#define COL_TEMP_CORAL   lv_color_hex(0xC16B64)
+#define COL_RH_CYAN      lv_color_hex(0x6E92B0)
+#define COL_SOIL_TEAL    lv_color_hex(0xA07850)
+#define COL_LIGHT_AMBER  lv_color_hex(0xC6B15E)
+#define COL_FAN_SLATE    lv_color_hex(0x8A96A3)
+#define COL_VPD_OK       lv_color_hex(0xB08980)
+#define COL_VPD_LOW      lv_color_hex(0x6E92B0)
+#define COL_VPD_HIGH     lv_color_hex(0xC16B64)
+#define COL_FLOWER_PLUM  lv_color_hex(0x9C615C)
 
 typedef enum {
     PAGE_DASHBOARD = 0,
@@ -163,6 +164,15 @@ static void style_card(lv_obj_t *obj, lv_color_t border_col)
     lv_obj_clear_flag(obj, LV_OBJ_FLAG_SCROLLABLE);
 }
 
+static lv_color_t ink_on_accent(uint32_t hex)
+{
+    uint32_t r = (hex >> 16) & 255u;
+    uint32_t g = (hex >> 8) & 255u;
+    uint32_t b = hex & 255u;
+    uint32_t y = r * 299u + g * 587u + b * 114u;
+    return y > 120000u ? COL_BG_DEEP : COL_TEXT_MAIN;
+}
+
 static void set_active_page(ui_page_t page)
 {
     s_ui.active_page = page;
@@ -180,12 +190,12 @@ static void set_active_page(ui_page_t page)
     lv_obj_set_style_bg_color(s_ui.nav_dash_btn,
                               page == PAGE_DASHBOARD ? accent : COL_BG_ELEVATED, 0);
     lv_obj_set_style_text_color(s_ui.nav_dash_btn,
-                                page == PAGE_DASHBOARD ? COL_BG_DEEP : COL_TEXT_MAIN, 0);
+                                page == PAGE_DASHBOARD ? ink_on_accent(p->accent_hex) : COL_TEXT_MAIN, 0);
 
     lv_obj_set_style_bg_color(s_ui.nav_ctrl_btn,
                               page == PAGE_CONTROLS ? accent : COL_BG_ELEVATED, 0);
     lv_obj_set_style_text_color(s_ui.nav_ctrl_btn,
-                                page == PAGE_CONTROLS ? COL_BG_DEEP : COL_TEXT_MAIN, 0);
+                                page == PAGE_CONTROLS ? ink_on_accent(p->accent_hex) : COL_TEXT_MAIN, 0);
 }
 
 static void style_quick_btn(lv_obj_t *btn, bool on, lv_color_t accent)
@@ -667,9 +677,11 @@ static void build_controls_page(lv_obj_t *root)
 
     for (int i = 0; i < GROW_STAGE_COUNT; i++) {
         const grow_stage_profile_t *p = grow_stage_profile((grow_stage_t)i);
+        const int gap = 12;
+        const int btn_w = (760 - gap * (GROW_STAGE_COUNT - 1)) / GROW_STAGE_COUNT;
         lv_obj_t *btn = lv_button_create(stage_card);
-        lv_obj_set_pos(btn, 4 + i * 246, 32);
-        lv_obj_set_size(btn, 236, 40);
+        lv_obj_set_pos(btn, 4 + i * (btn_w + gap), 32);
+        lv_obj_set_size(btn, btn_w, 40);
         lv_obj_set_style_radius(btn, 12, 0);
         lv_obj_set_style_border_width(btn, 2, 0);
         lv_obj_set_style_shadow_width(btn, 0, 0);
@@ -699,11 +711,11 @@ static void build_controls_page(lv_obj_t *root)
                                             COL_RH_CYAN, 0, 100,
                                             on_exhaust_slider, &s_ui.exhaust_slider_lbl);
     s_ui.bright_slider = create_slider_row(dim_card, 136, "Display Helligkeit",
-                                           COL_VPD_OK, 20, 255,
+                                           COL_LIGHT_AMBER, 20, 255,
                                            on_bright_slider, &s_ui.bright_slider_lbl);
     s_ui.spark_light = make_sparkline(dim_card, 50, COL_LIGHT_AMBER, s_ui.spark_light_pts);
     s_ui.spark_exhaust = make_sparkline(dim_card, 118, COL_RH_CYAN, s_ui.spark_exhaust_pts);
-    s_ui.spark_bright = make_sparkline(dim_card, 186, COL_VPD_OK, s_ui.spark_bright_pts);
+    s_ui.spark_bright = make_sparkline(dim_card, 186, COL_LIGHT_AMBER, s_ui.spark_bright_pts);
 
     lv_obj_t *sw_card = lv_obj_create(page);
     lv_obj_set_pos(sw_card, 392, 136);
@@ -745,7 +757,7 @@ static void build_controls_page(lv_obj_t *root)
     s_ui.sw_exhaust = create_switch_row(s_ui.switch_box, 44, "Abluft", "an 0:00",
                                         COL_RH_CYAN, 1, &s_ui.sw_exhaust_sub);
     s_ui.sw_fan     = create_switch_row(s_ui.switch_box, 88, "Umluft", "an 0:00",
-                                        COL_VPD_OK, 2, &s_ui.sw_fan_sub);
+                                        COL_FAN_SLATE, 2, &s_ui.sw_fan_sub);
     s_ui.sw_pump    = create_switch_row(s_ui.switch_box, 132, "Bewaesserung", "5 s an, 5 min aus",
                                         COL_SOIL_TEAL, 3, &s_ui.pump_sub_lbl);
 
@@ -898,6 +910,7 @@ void grow_ui_refresh(void)
 
     /* Top bar */
     lv_obj_set_style_bg_color(s_ui.stage_pill, stage_col, 0);
+    lv_obj_set_style_text_color(s_ui.stage_pill_lbl, ink_on_accent(p->accent_hex), 0);
     snprintf(buf, sizeof(buf), "%s  Tag %u", p->name, (unsigned)s->day_in_stage);
     lv_label_set_text(s_ui.stage_pill_lbl, buf);
 
@@ -979,7 +992,7 @@ void grow_ui_refresh(void)
     /* Quick toggle pills */
     style_quick_btn(s_ui.quick_light_btn,   s->light_on,    COL_LIGHT_AMBER);
     style_quick_btn(s_ui.quick_exhaust_btn, s->exhaust_on,  COL_RH_CYAN);
-    style_quick_btn(s_ui.quick_fan_btn,     s->circ_fan_on, COL_VPD_OK);
+    style_quick_btn(s_ui.quick_fan_btn,     s->circ_fan_on, COL_FAN_SLATE);
     style_quick_btn(s_ui.quick_pump_btn,    s->pump_enabled, COL_SOIL_TEAL);
 
     /* Controls page */
@@ -989,7 +1002,7 @@ void grow_ui_refresh(void)
         bool sel = (s->stage == (grow_stage_t)i);
         lv_obj_set_style_bg_color(s_ui.stage_btns[i], sel ? sc : COL_BG_ELEVATED, 0);
         lv_obj_set_style_border_color(s_ui.stage_btns[i], sc, 0);
-        lv_obj_set_style_text_color(s_ui.stage_btns[i], sel ? COL_BG_DEEP : COL_TEXT_MAIN, 0);
+        lv_obj_set_style_text_color(s_ui.stage_btns[i], sel ? ink_on_accent(sp->accent_hex) : COL_TEXT_MAIN, 0);
     }
 
     lv_slider_set_value(s_ui.light_slider, s->light_intensity, LV_ANIM_OFF);
@@ -1040,7 +1053,7 @@ void grow_ui_refresh(void)
     for (int i = 0; i < 3; i++) {
         bool on = s_ui.ctrl_tab == (uint8_t)i;
         lv_obj_set_style_bg_color(tabs[i], on ? stage_col : COL_BG_ELEVATED, 0);
-        lv_obj_set_style_text_color(tabs[i], on ? COL_BG_DEEP : COL_TEXT_MAIN, 0);
+        lv_obj_set_style_text_color(tabs[i], on ? ink_on_accent(p->accent_hex) : COL_TEXT_MAIN, 0);
         if (on) lv_obj_clear_flag(panes[i], LV_OBJ_FLAG_HIDDEN);
         else    lv_obj_add_flag(panes[i], LV_OBJ_FLAG_HIDDEN);
     }

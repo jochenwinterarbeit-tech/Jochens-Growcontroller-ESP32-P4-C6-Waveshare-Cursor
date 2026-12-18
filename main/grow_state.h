@@ -8,9 +8,8 @@ extern "C" {
 #endif
 
 typedef enum {
-    GROW_STAGE_SEEDLING = 0,
-    GROW_STAGE_VEG      = 1,
-    GROW_STAGE_FLOWER   = 2,
+    GROW_STAGE_VEG    = 0,
+    GROW_STAGE_FLOWER = 1,
     GROW_STAGE_COUNT
 } grow_stage_t;
 
