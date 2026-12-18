@@ -3,6 +3,7 @@ idf_component_register(
         "main.c"
         "grow_state.c"
         "grow_ui.c"
+        "grow_link.c"
     INCLUDE_DIRS
         "."
     REQUIRES
@@ -10,4 +11,10 @@ idf_component_register(
         esp_lvgl_port
         lvgl
         esp_timer
+        esp_wifi
+        esp_netif
+        esp_event
+        nvs_flash
+        mqtt
+        json
 )

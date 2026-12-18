@@ -91,9 +91,9 @@ typedef struct {
     lv_obj_t *spark_light;
     lv_obj_t *spark_exhaust;
     lv_obj_t *spark_bright;
-    lv_point_t spark_light_pts[32];
-    lv_point_t spark_exhaust_pts[32];
-    lv_point_t spark_bright_pts[32];
+    lv_point_precise_t spark_light_pts[32];
+    lv_point_precise_t spark_exhaust_pts[32];
+    lv_point_precise_t spark_bright_pts[32];
     lv_obj_t *sub_switches_btn;
     lv_obj_t *sub_interval_btn;
     lv_obj_t *switch_box;
@@ -112,7 +112,7 @@ typedef struct {
 static grow_ui_t s_ui;
 static bool s_updating;
 
-static lv_obj_t *make_sparkline(lv_obj_t *parent, int32_t y, lv_color_t color, lv_point_t *pts)
+static lv_obj_t *make_sparkline(lv_obj_t *parent, int32_t y, lv_color_t color, lv_point_precise_t *pts)
 {
     pts[0].x = 0;
     pts[0].y = 12;
@@ -127,7 +127,7 @@ static lv_obj_t *make_sparkline(lv_obj_t *parent, int32_t y, lv_color_t color, l
     return line;
 }
 
-static void load_sparkline(lv_obj_t *line, lv_point_t *pts, const uint8_t *hist,
+static void load_sparkline(lv_obj_t *line, lv_point_precise_t *pts, const uint8_t *hist,
                            uint8_t n, uint8_t head)
 {
     uint8_t count = n < 2 ? 2 : n;

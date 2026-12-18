@@ -1,0 +1,18 @@
+# Manual Home Assistant package, only if MQTT discovery is turned off.
+# With discovery on (the firmware default), the same entities appear by
+# themselves once the panel is on the broker. Do not load both.
+#
+# Broker, in the Mosquitto add-on: a user such as growpanel / a password.
+# Then put that user, the broker address, and the 2.4 GHz Wi-Fi name into
+# menuconfig under "Growpanel link". sdkconfig stays on this machine.
+#
+# Topics the panel uses:
+#   growpanel/state          retained JSON readings
+#   growpanel/cmd/light      ON or OFF
+#   growpanel/cmd/exhaust    0..100   (also ends KI mode)
+#   growpanel/cmd/fan        ON or OFF
+#   growpanel/cmd/pump       ON or OFF
+#   growpanel/cmd/ai         ON or OFF
+#   growpanel/cmd/bright     15..255
+#   growpanel/cmd/stage      vegetation or bluete
+#   growpanel/cmd/day        1..120

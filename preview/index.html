@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8" />
-<title>Jochens-Growcontroller-ESP32-P4-C6-Waveshare-Cursor</title>
+<title>Jochens-Growcontroller-ESP32-P4-C6-Waveshare-Cursor Home Assistant Ready</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&display=swap" />
 <style>
   :root {
@@ -141,7 +141,14 @@
     cursor: pointer;
   }
   .tab.on { color: var(--bg); }
-  #tabNotes { background: #8f959e; color: #1c1e22; }
+  #tabNotes {
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 8px;
+    background: #8f959e;
+    color: #1c1e22;
+    font-size: 12px;
+  }
   #tabNotes.on { background: #a4aab2; color: #121418; }
   .page { position: absolute; left: 16px; top: 80px; width: 768px; height: 388px; }
   #klima .card, #klima .qbar { position: relative; left: auto; top: auto; width: auto; height: auto; }
@@ -299,6 +306,44 @@
   #settings .switch.on i { left: 26px; }
   #settings .iv-row { margin: 4px 0 6px; }
   #settings .group-label { margin: 0 0 6px; }
+  .wifi { margin-top: 8px; }
+  .wifi-scan {
+    width: 100%; height: 28px; border: 0; border-radius: 10px;
+    background: #1c2433; color: #eef2f6; font: 650 13px inherit; cursor: pointer;
+  }
+  .wifi-scan:disabled { opacity: 0.55; cursor: default; }
+  .wifi-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .wifi-list .net {
+    width: 100%; display: flex; align-items: center; gap: 8px; text-align: left;
+    border: 1px solid var(--border); background: #0c0f14; color: var(--text);
+    border-radius: 10px; padding: 6px 8px; font: 600 13px inherit; cursor: pointer;
+  }
+  .wifi-list .net.on { border-color: #6e92b0; }
+  .wifi-list .ssid { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wifi-list .tag { color: var(--muted); font-size: 11px; font-weight: 600; }
+  .wifi-list .lock { color: #93a0b3; display: flex; }
+  .bars { display: flex; align-items: flex-end; gap: 2px; height: 13px; }
+  .bars i { display: block; width: 3px; border-radius: 1px; background: #3a4252; }
+  .bars i:nth-child(1) { height: 4px; }
+  .bars i:nth-child(2) { height: 7px; }
+  .bars i:nth-child(3) { height: 10px; }
+  .bars i:nth-child(4) { height: 13px; }
+  .bars[data-n="1"] i:nth-child(-n+1),
+  .bars[data-n="2"] i:nth-child(-n+2),
+  .bars[data-n="3"] i:nth-child(-n+3),
+  .bars[data-n="4"] i { background: #6e92b0; }
+  .wifi-join { display: flex; gap: 6px; margin-top: 4px; }
+  .wifi-join input {
+    flex: 1; min-width: 0; height: 28px; border-radius: 10px;
+    border: 1px solid var(--border); background: #0c0f14; color: var(--text);
+    padding: 0 10px; font: 500 13px inherit; outline: none;
+  }
+  .wifi-join button {
+    height: 28px; border: 0; border-radius: 10px; background: #6e92b0;
+    color: #120910; font: 700 13px inherit; padding: 0 10px; cursor: pointer;
+  }
+  #wifiMsg { margin: 4px 0 0; min-height: 14px; font-size: 11px; color: #c16b64; }
+  #wifiMsg.ok { color: #6e92b0; }
   #scroller {
     flex: 1;
     min-height: 0;
@@ -695,7 +740,12 @@
           <div class="dial" id="br" data-min="20" data-max="255" data-color="#c6b15e"></div>
         </div>
         <div class="stat" id="statBr">Schnitt 90 %</div>
-        <div class="top" style="margin-top:8px"><div><h3>Wi-Fi 6</h3><small id="wifiStat">Verbunden</small></div><button class="switch" id="swWifi" type="button"><i></i></button></div>
+        <div class="top" style="margin-top:8px"><div><h3>Wi-Fi</h3><small id="wifiStat">Verbunden · Zelt-Netz</small></div><button class="switch" id="swWifi" type="button" aria-label="Wi-Fi an"><i></i></button></div>
+        <div class="wifi" id="wifiPanel">
+          <button class="wifi-scan" id="wifiScan" type="button">Suchen</button>
+          <ul class="wifi-list" id="wifiList"></ul>
+          <p id="wifiMsg"></p>
+        </div>
         <div class="top" style="margin-top:8px"><div><h3>Bluetooth</h3><small id="btStat">Aus</small></div><button class="switch" id="swBt" type="button"><i></i></button></div>
       </article>
     </div>
@@ -740,7 +790,7 @@ const s = {
   fanOn: true, pumpEnabled: true, pumpOn: true, spraying: true,
   spraySec: 5, pauseSec: 300, phaseLeft: 3,
   exhaust: 55, bright: 230, page: "klima", sub: "switches", ai: false, aiSamples: 0,
-  wifiOn: true, btOn: false,
+  wifiOn: true, wifiSsid: "Zelt-Netz", wifiScan: false, wifiPick: "", btOn: false,
   minLevel: 15, root: 19.4, rootTarget: 20, pressure: 6.4, barTarget: 65,
   ph: 5.8, phTarget: 58, ec: 1.4, ecTarget: 14, dryArmed: true, dryTrip: false,
 };
@@ -1060,7 +1110,8 @@ function render() {
   paintSwitch("swAi", s.ai, "#b08980");
   paintSwitch("swWifi", s.wifiOn, "#6e92b0");
   paintSwitch("swBt", s.btOn, "#8a96a3");
-  document.getElementById("wifiStat").textContent = s.wifiOn ? "Wi-Fi 6 an" : "Wi-Fi aus";
+  document.getElementById("wifiPanel").classList.toggle("hidden", !s.wifiOn);
+  document.getElementById("wifiStat").textContent = wifiStatusText();
   document.getElementById("btStat").textContent = s.btOn ? "Sichtbar für die Einrichtung" : "Bluetooth aus";
 }
 function setAi(on) {
@@ -1175,7 +1226,108 @@ const notePad = document.getElementById("notePad");
 notePad.value = localStorage.getItem("grow-notes") || "";
 notePad.addEventListener("input", () => localStorage.setItem("grow-notes", notePad.value));
 document.getElementById("swAi").onclick = () => { setAi(!s.ai); render(); };
-document.getElementById("swWifi").onclick = () => { s.wifiOn = !s.wifiOn; render(); };
+const wifiNets = [
+  { ssid: "Zelt-Netz", secure: true, bars: 4 },
+  { ssid: "FRITZ!Box 7590", secure: true, bars: 3 },
+  { ssid: "Garten-Gast", secure: false, bars: 2 },
+  { ssid: "Nachbar-5G", secure: true, bars: 1 },
+];
+let wifiTimer = 0;
+function wifiStatusText() {
+  if (!s.wifiOn) return "Aus";
+  if (s.wifiScan) return "Sucht Netze…";
+  if (s.wifiSsid) return "Verbunden · " + s.wifiSsid;
+  return "Nicht verbunden";
+}
+function lockMark() {
+  return `<span class="lock" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12"><rect x="2.2" y="5.2" width="7.6" height="5.2" rx="1.1" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M4 5.2V3.6a2 2 0 0 1 4 0v1.6" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></span>`;
+}
+function paintWifi() {
+  const scan = document.getElementById("wifiScan");
+  const list = document.getElementById("wifiList");
+  const msg = document.getElementById("wifiMsg");
+  scan.disabled = s.wifiScan;
+  scan.textContent = s.wifiScan ? "Sucht…" : "Suchen";
+  list.innerHTML = s.wifiScan ? "" : wifiNets.map((n) => {
+    const on = s.wifiSsid === n.ssid;
+    const join = s.wifiPick === n.ssid && n.secure
+      ? `<form class="wifi-join"><input id="wifiPass" type="password" placeholder="Passwort" maxlength="64" autocomplete="off"><button type="submit">Anmelden</button></form>`
+      : "";
+    return `<li><button type="button" class="net${on ? " on" : ""}" data-ssid="${esc(n.ssid)}"><span class="bars" data-n="${n.bars}"><i></i><i></i><i></i><i></i></span><span class="ssid">${esc(n.ssid)}</span>${n.secure ? lockMark() : `<span class="tag">offen</span>`}${on ? `<span class="tag">verbunden</span>` : ""}</button>${join}</li>`;
+  }).join("");
+  msg.textContent = s.wifiMsg || "";
+  msg.classList.toggle("ok", !!s.wifiMsgOk);
+  const pass = document.getElementById("wifiPass");
+  if (pass) pass.focus();
+  document.getElementById("wifiStat").textContent = wifiStatusText();
+}
+function startWifiScan() {
+  if (!s.wifiOn) return;
+  s.wifiScan = true;
+  s.wifiPick = "";
+  s.wifiMsg = "";
+  s.wifiMsgOk = false;
+  clearTimeout(wifiTimer);
+  paintWifi();
+  wifiTimer = setTimeout(() => {
+    if (!s.wifiOn) return;
+    s.wifiScan = false;
+    paintWifi();
+  }, 900);
+}
+document.getElementById("swWifi").onclick = () => {
+  s.wifiOn = !s.wifiOn;
+  clearTimeout(wifiTimer);
+  s.wifiScan = false;
+  s.wifiPick = "";
+  s.wifiMsg = "";
+  s.wifiMsgOk = false;
+  if (!s.wifiOn) s.wifiSsid = "";
+  render();
+  if (s.wifiOn) startWifiScan();
+  else paintWifi();
+};
+document.getElementById("wifiScan").onclick = () => startWifiScan();
+document.getElementById("wifiList").onclick = (ev) => {
+  const btn = ev.target.closest("button.net");
+  if (!btn || s.wifiScan) return;
+  const net = wifiNets.find((n) => n.ssid === btn.dataset.ssid);
+  if (!net) return;
+  s.wifiMsg = "";
+  s.wifiMsgOk = false;
+  if (!net.secure) {
+    s.wifiSsid = net.ssid;
+    s.wifiPick = "";
+    s.wifiMsg = "Angemeldet";
+    s.wifiMsgOk = true;
+    paintWifi();
+    return;
+  }
+  s.wifiPick = s.wifiPick === net.ssid ? "" : net.ssid;
+  paintWifi();
+};
+document.getElementById("wifiList").addEventListener("submit", (ev) => {
+  const form = ev.target.closest("form");
+  if (!form) return;
+  ev.preventDefault();
+  const pass = document.getElementById("wifiPass");
+  if (!pass || pass.value.length < 8) {
+    s.wifiMsg = "Mindestens 8 Zeichen";
+    s.wifiMsgOk = false;
+    document.getElementById("wifiMsg").textContent = s.wifiMsg;
+    document.getElementById("wifiMsg").classList.remove("ok");
+    return;
+  }
+  const item = form.closest("li");
+  const btn = item && item.querySelector("button.net");
+  if (!btn) return;
+  s.wifiSsid = btn.dataset.ssid;
+  s.wifiPick = "";
+  s.wifiMsg = "Angemeldet";
+  s.wifiMsgOk = true;
+  paintWifi();
+});
+paintWifi();
 document.getElementById("swBt").onclick = () => { s.btOn = !s.btOn; render(); };
 document.getElementById("swDry").onclick = () => {
   s.dryArmed = !s.dryArmed;

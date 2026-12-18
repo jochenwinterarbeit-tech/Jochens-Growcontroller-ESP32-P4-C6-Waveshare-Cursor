@@ -4,3 +4,7 @@ dependencies:
   kurozz/esp_lcd_rpi_dsi: "^0.2.0"
   espressif/esp_lvgl_port: "^2.4.0"
   lvgl/lvgl: "^9.2.0"
+  # ESP-IDF 5.5 on this board: the C6 is the Wi-Fi 6 coprocessor.
+  # These two versions are the pair Waveshare validates before IDF 6.
+  espressif/esp_wifi_remote: "0.14.5"
+  espressif/esp_hosted: "1.4.7"

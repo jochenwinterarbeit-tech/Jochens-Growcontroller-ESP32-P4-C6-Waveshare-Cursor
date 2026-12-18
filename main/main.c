@@ -10,6 +10,7 @@
 
 #include "grow_state.h"
 #include "grow_ui.h"
+#include "grow_link.h"
 
 static const char *TAG = "growpanel";
 
@@ -88,14 +89,17 @@ void app_main(void)
     }
 
     ESP_LOGI(TAG, "Growpanel ready on 800x480 MIPI-DSI");
+    grow_link_start(&s_state);
 
     /* 4. Periodic demo telemetry refresh (replace with real I2C sensors on esp_lcd_rpi_dsi_get_i2c_bus()) */
     while (true) {
         vTaskDelay(pdMS_TO_TICKS(1000));
         uint32_t now_ms = (uint32_t)(esp_timer_get_time() / 1000ULL);
         if (lvgl_port_lock(100)) {
+            grow_link_apply(&s_state);
             grow_state_step_demo(&s_state, now_ms);
             grow_ui_refresh();
+            grow_link_publish(&s_state);
             lvgl_port_unlock();
         }
     }

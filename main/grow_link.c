@@ -1,0 +1,407 @@
+#include "grow_link.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "cJSON.h"
+#include "esp_check.h"
+#include "esp_event.h"
+#include "esp_log.h"
+#include "esp_mac.h"
+#include "esp_netif.h"
+#include "esp_wifi.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+#include "mqtt_client.h"
+#include "nvs_flash.h"
+
+static const char *TAG = "growlink";
+
+static grow_state_t *s_state;
+static esp_mqtt_client_handle_t s_mqtt;
+static SemaphoreHandle_t s_lock;
+static bool s_wifi_up;
+static bool s_mqtt_up;
+static char s_id[24];
+static int s_publish_div;
+
+typedef struct {
+    bool light_on_set;
+    bool light_on;
+    bool exhaust_set;
+    uint8_t exhaust;
+    bool fan_set;
+    bool fan;
+    bool pump_set;
+    bool pump;
+    bool ai_set;
+    bool ai;
+    bool bright_set;
+    uint8_t bright;
+    bool stage_set;
+    grow_stage_t stage;
+    bool day_set;
+    uint16_t day;
+} grow_cmd_t;
+
+static grow_cmd_t s_cmd;
+
+static bool on_word(const char *payload, int len)
+{
+    return (len == 2 && strncasecmp(payload, "ON", 2) == 0) ||
+           (len == 1 && payload[0] == '1') ||
+           (len == 4 && strncasecmp(payload, "true", 4) == 0);
+}
+
+static bool off_word(const char *payload, int len)
+{
+    return (len == 3 && strncasecmp(payload, "OFF", 3) == 0) ||
+           (len == 1 && payload[0] == '0') ||
+           (len == 5 && strncasecmp(payload, "false", 5) == 0);
+}
+
+static int clamp_int(int value, int lo, int hi)
+{
+    if (value < lo) return lo;
+    if (value > hi) return hi;
+    return value;
+}
+
+static void remember_switch(const char *topic, const char *payload, int len)
+{
+    bool on = false;
+    if (on_word(payload, len)) {
+        on = true;
+    } else if (!off_word(payload, len)) {
+        return;
+    }
+    if (strcmp(topic, "light") == 0) {
+        s_cmd.light_on_set = true;
+        s_cmd.light_on = on;
+    } else if (strcmp(topic, "fan") == 0) {
+        s_cmd.fan_set = true;
+        s_cmd.fan = on;
+    } else if (strcmp(topic, "pump") == 0) {
+        s_cmd.pump_set = true;
+        s_cmd.pump = on;
+    } else if (strcmp(topic, "ai") == 0) {
+        s_cmd.ai_set = true;
+        s_cmd.ai = on;
+    }
+}
+
+static void on_command(const char *topic, int topic_len, const char *payload, int len)
+{
+    const char *leaf = NULL;
+    for (int i = 0; i < topic_len; i++) {
+        if (topic[i] == '/') {
+            leaf = topic + i + 1;
+        }
+    }
+    if (!leaf || !*leaf) {
+        return;
+    }
+    char name[16];
+    size_t n = strlen(leaf);
+    if (n >= sizeof(name)) {
+        return;
+    }
+    memcpy(name, leaf, n + 1);
+
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (strcmp(name, "exhaust") == 0) {
+        s_cmd.exhaust_set = true;
+        s_cmd.exhaust = (uint8_t)clamp_int(atoi(payload), 0, 100);
+        s_cmd.ai_set = true;
+        s_cmd.ai = false;
+    } else if (strcmp(name, "bright") == 0) {
+        s_cmd.bright_set = true;
+        s_cmd.bright = (uint8_t)clamp_int(atoi(payload), 15, 255);
+    } else if (strcmp(name, "day") == 0) {
+        s_cmd.day_set = true;
+        s_cmd.day = (uint16_t)clamp_int(atoi(payload), 1, 120);
+    } else if (strcmp(name, "stage") == 0) {
+        if (strncasecmp(payload, "bluete", 6) == 0 || strncasecmp(payload, "flower", 6) == 0) {
+            s_cmd.stage_set = true;
+            s_cmd.stage = GROW_STAGE_FLOWER;
+        } else if (strncasecmp(payload, "vegetation", 10) == 0 || strncasecmp(payload, "veg", 3) == 0) {
+            s_cmd.stage_set = true;
+            s_cmd.stage = GROW_STAGE_VEG;
+        }
+    } else {
+        remember_switch(name, payload, len);
+    }
+    xSemaphoreGive(s_lock);
+}
+
+static void publish_discovery_one(const char *component, const char *object, const char *json)
+{
+    char topic[96];
+    snprintf(topic, sizeof(topic), "homeassistant/%s/%s/%s/config", component, s_id, object);
+    esp_mqtt_client_publish(s_mqtt, topic, json, 0, 1, 1);
+}
+
+static void publish_discovery(void)
+{
+    char device[160];
+    snprintf(device, sizeof(device),
+             "\"device\":{\"identifiers\":[\"%s\"],\"name\":\"Growpanel\",\"mf\":\"Waveshare\",\"mdl\":\"ESP32-P4-C6\"}",
+             s_id);
+
+    char body[640];
+    snprintf(body, sizeof(body),
+             "{\"name\":\"Temperatur\",\"unique_id\":\"%s_temp\",\"state_topic\":\"growpanel/state\","
+             "\"unit_of_measurement\":\"\\u00b0C\",\"device_class\":\"temperature\",\"state_class\":\"measurement\","
+             "\"value_template\":\"{{ value_json.temp }}\",%s}",
+             s_id, device);
+    publish_discovery_one("sensor", "temp", body);
+
+    snprintf(body, sizeof(body),
+             "{\"name\":\"Luftfeuchte\",\"unique_id\":\"%s_rh\",\"state_topic\":\"growpanel/state\","
+             "\"unit_of_measurement\":\"%%\",\"device_class\":\"humidity\",\"state_class\":\"measurement\","
+             "\"value_template\":\"{{ value_json.rh }}\",%s}",
+             s_id, device);
+    publish_discovery_one("sensor", "rh", body);
+
+    snprintf(body, sizeof(body),
+             "{\"name\":\"VPD\",\"unique_id\":\"%s_vpd\",\"state_topic\":\"growpanel/state\","
+             "\"unit_of_measurement\":\"kPa\",\"state_class\":\"measurement\","
+             "\"value_template\":\"{{ value_json.vpd }}\",%s}",
+             s_id, device);
+    publish_discovery_one("sensor", "vpd", body);
+
+    snprintf(body, sizeof(body),
+             "{\"name\":\"Substrat\",\"unique_id\":\"%s_soil\",\"state_topic\":\"growpanel/state\","
+             "\"unit_of_measurement\":\"%%\",\"state_class\":\"measurement\","
+             "\"value_template\":\"{{ value_json.soil }}\",%s}",
+             s_id, device);
+    publish_discovery_one("sensor", "soil", body);
+
+    const char *switches[][3] = {
+        {"light", "Licht", "light_on"},
+        {"fan", "Umluft", "fan"},
+        {"pump", "Bewaesserung", "pump"},
+        {"ai", "KI", "ai"},
+    };
+    for (size_t i = 0; i < 4; i++) {
+        snprintf(body, sizeof(body),
+                 "{\"name\":\"%s\",\"unique_id\":\"%s_%s\",\"state_topic\":\"growpanel/state\","
+                 "\"command_topic\":\"growpanel/cmd/%s\",\"payload_on\":\"ON\",\"payload_off\":\"OFF\","
+                 "\"value_template\":\"{{ 'ON' if value_json.%s else 'OFF' }}\",%s}",
+                 switches[i][1], s_id, switches[i][0], switches[i][0], switches[i][2], device);
+        publish_discovery_one("switch", switches[i][0], body);
+    }
+
+    snprintf(body, sizeof(body),
+             "{\"name\":\"Abluft\",\"unique_id\":\"%s_exhaust\",\"state_topic\":\"growpanel/state\","
+             "\"command_topic\":\"growpanel/cmd/exhaust\",\"min\":0,\"max\":100,\"step\":1,"
+             "\"unit_of_measurement\":\"%%\",\"value_template\":\"{{ value_json.exhaust }}\",%s}",
+             s_id, device);
+    publish_discovery_one("number", "exhaust", body);
+
+    snprintf(body, sizeof(body),
+             "{\"name\":\"Bildschirmhelligkeit\",\"unique_id\":\"%s_bright\",\"state_topic\":\"growpanel/state\","
+             "\"command_topic\":\"growpanel/cmd/bright\",\"min\":15,\"max\":255,\"step\":1,"
+             "\"value_template\":\"{{ value_json.bright }}\",%s}",
+             s_id, device);
+    publish_discovery_one("number", "bright", body);
+
+    snprintf(body, sizeof(body),
+             "{\"name\":\"Tag\",\"unique_id\":\"%s_day\",\"state_topic\":\"growpanel/state\","
+             "\"command_topic\":\"growpanel/cmd/day\",\"min\":1,\"max\":120,\"step\":1,"
+             "\"value_template\":\"{{ value_json.day }}\",%s}",
+             s_id, device);
+    publish_discovery_one("number", "day", body);
+}
+
+static void mqtt_event(void *arg, esp_event_base_t base, int32_t id, void *data)
+{
+    esp_mqtt_event_handle_t ev = data;
+    (void)arg;
+    (void)base;
+    if (id == MQTT_EVENT_CONNECTED) {
+        s_mqtt_up = true;
+        esp_mqtt_client_subscribe(s_mqtt, "growpanel/cmd/#", 1);
+        publish_discovery();
+        s_publish_div = 0;
+        ESP_LOGI(TAG, "MQTT verbunden, Home Assistant sieht das Panel");
+    } else if (id == MQTT_EVENT_DISCONNECTED) {
+        s_mqtt_up = false;
+    } else if (id == MQTT_EVENT_DATA) {
+        char topic[64];
+        int n = ev->topic_len < (int)sizeof(topic) - 1 ? ev->topic_len : (int)sizeof(topic) - 1;
+        memcpy(topic, ev->topic, n);
+        topic[n] = '\0';
+        if (strncmp(topic, "growpanel/cmd/", 14) == 0) {
+            on_command(topic, n, ev->data, ev->data_len);
+        }
+    }
+}
+
+static void start_mqtt(void)
+{
+    if (s_mqtt || !strlen(CONFIG_GROW_MQTT_URI)) {
+        return;
+    }
+    esp_mqtt_client_config_t cfg = {
+        .broker.address.uri = CONFIG_GROW_MQTT_URI,
+    };
+    if (strlen(CONFIG_GROW_MQTT_USERNAME)) {
+        cfg.credentials.username = CONFIG_GROW_MQTT_USERNAME;
+        cfg.credentials.authentication.password = CONFIG_GROW_MQTT_PASSWORD;
+    }
+    s_mqtt = esp_mqtt_client_init(&cfg);
+    if (!s_mqtt) {
+        ESP_LOGE(TAG, "MQTT-Client fehlt");
+        return;
+    }
+    esp_mqtt_client_register_event(s_mqtt, ESP_EVENT_ANY_ID, mqtt_event, NULL);
+    esp_mqtt_client_start(s_mqtt);
+}
+
+static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
+{
+    (void)arg;
+    (void)data;
+    if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
+        esp_wifi_connect();
+    } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+        s_wifi_up = false;
+        s_mqtt_up = false;
+        esp_wifi_connect();
+    } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
+        s_wifi_up = true;
+        ESP_LOGI(TAG, "WLAN steht, Broker %s", CONFIG_GROW_MQTT_URI);
+        start_mqtt();
+    }
+}
+
+static void link_task(void *arg)
+{
+    (void)arg;
+    esp_err_t err = nvs_flash_init();
+    if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        ESP_ERROR_CHECK(nvs_flash_erase());
+        err = nvs_flash_init();
+    }
+    ESP_ERROR_CHECK(err);
+    ESP_ERROR_CHECK(esp_netif_init());
+    err = esp_event_loop_create_default();
+    if (err != ESP_ERR_INVALID_STATE) {
+        ESP_ERROR_CHECK(err);
+    }
+
+    if (!strlen(CONFIG_GROW_WIFI_SSID)) {
+        ESP_LOGW(TAG, "WLAN-Name ist leer. Unter Growpanel link in menuconfig eintragen, 2.4 GHz.");
+        vTaskDelete(NULL);
+        return;
+    }
+
+    uint8_t mac[6];
+    esp_read_mac(mac, ESP_MAC_WIFI_STA);
+    snprintf(s_id, sizeof(s_id), "growpanel_%02x%02x%02x", mac[3], mac[4], mac[5]);
+
+    esp_netif_create_default_wifi_sta();
+    wifi_init_config_t wifi_cfg = WIFI_INIT_CONFIG_DEFAULT();
+    ESP_ERROR_CHECK(esp_wifi_init(&wifi_cfg));
+    ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, wifi_event, NULL));
+    ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, wifi_event, NULL));
+
+    wifi_config_t sta = {0};
+    strncpy((char *)sta.sta.ssid, CONFIG_GROW_WIFI_SSID, sizeof(sta.sta.ssid) - 1);
+    strncpy((char *)sta.sta.password, CONFIG_GROW_WIFI_PASSWORD, sizeof(sta.sta.password) - 1);
+    sta.sta.threshold.authmode = strlen(CONFIG_GROW_WIFI_PASSWORD) ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
+
+    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
+    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &sta));
+    ESP_ERROR_CHECK(esp_wifi_start());
+    ESP_LOGI(TAG, "Suche %s ueber das C6", CONFIG_GROW_WIFI_SSID);
+    vTaskDelete(NULL);
+}
+
+void grow_link_start(grow_state_t *state)
+{
+    s_state = state;
+    s_lock = xSemaphoreCreateMutex();
+    xTaskCreate(link_task, "growlink", 6144, NULL, 4, NULL);
+}
+
+void grow_link_apply(grow_state_t *state)
+{
+    if (!s_lock) {
+        return;
+    }
+    grow_cmd_t cmd;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    cmd = s_cmd;
+    memset(&s_cmd, 0, sizeof(s_cmd));
+    xSemaphoreGive(s_lock);
+
+    if (cmd.ai_set) {
+        grow_state_set_ai_enabled(state, cmd.ai);
+    }
+    if (cmd.light_on_set) {
+        state->light_on = cmd.light_on;
+    }
+    if (cmd.exhaust_set) {
+        state->exhaust_pct = cmd.exhaust;
+        state->exhaust_on = cmd.exhaust > 0;
+    }
+    if (cmd.fan_set) {
+        state->circ_fan_on = cmd.fan;
+    }
+    if (cmd.pump_set) {
+        grow_state_set_pump_enabled(state, cmd.pump);
+    }
+    if (cmd.bright_set) {
+        state->display_brightness = cmd.bright;
+    }
+    if (cmd.stage_set) {
+        grow_state_set_stage(state, cmd.stage);
+    }
+    if (cmd.day_set) {
+        state->day_in_stage = cmd.day;
+    }
+    (void)s_state;
+}
+
+void grow_link_publish(const grow_state_t *state)
+{
+    if (!s_mqtt_up || !s_mqtt) {
+        return;
+    }
+    if (++s_publish_div < 5) {
+        return;
+    }
+    s_publish_div = 0;
+
+    cJSON *root = cJSON_CreateObject();
+    if (!root) {
+        return;
+    }
+    cJSON_AddNumberToObject(root, "temp", state->temp_c);
+    cJSON_AddNumberToObject(root, "rh", state->humidity_pct);
+    cJSON_AddNumberToObject(root, "vpd", state->vpd_kpa);
+    cJSON_AddNumberToObject(root, "soil", state->soil_moisture_pct);
+    cJSON_AddNumberToObject(root, "co2", state->co2_ppm);
+    cJSON_AddNumberToObject(root, "light", state->light_intensity);
+    cJSON_AddBoolToObject(root, "light_on", state->light_on);
+    cJSON_AddNumberToObject(root, "exhaust", state->exhaust_pct);
+    cJSON_AddBoolToObject(root, "exhaust_on", state->exhaust_on);
+    cJSON_AddBoolToObject(root, "fan", state->circ_fan_on);
+    cJSON_AddBoolToObject(root, "pump", state->pump_enabled);
+    cJSON_AddBoolToObject(root, "ai", state->ai_enabled);
+    cJSON_AddNumberToObject(root, "bright", state->display_brightness);
+    cJSON_AddNumberToObject(root, "day", state->day_in_stage);
+    cJSON_AddStringToObject(root, "stage",
+                            state->stage == GROW_STAGE_FLOWER ? "bluete" : "vegetation");
+    char *text = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (!text) {
+        return;
+    }
+    esp_mqtt_client_publish(s_mqtt, "growpanel/state", text, 0, 1, 1);
+    cJSON_free(text);
+}
