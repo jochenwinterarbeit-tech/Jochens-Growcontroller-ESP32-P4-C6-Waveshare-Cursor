@@ -1,4 +1,4 @@
-# Jochens-Growcontroller-ESP32-P4-C6-Waveshare-Cursor Home Assistant Ready
+# Jochens-Growcontroller-ESP32-P4-C6-Waveshare-Cursor 
 
 Hey folks, I came up with a project and thought I'd start a grow controller on an ESP32-P4 and a C6. I'm a complete beginner in this area, so I got some AI help with Cursor, and this is what came out:
 
