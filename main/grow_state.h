@@ -37,6 +37,18 @@ typedef struct {
     float vpd_kpa;
     float soil_moisture_pct;
     uint16_t co2_ppm;
+    float ph;
+    float ec;
+    float root_c;
+    float pressure_bar;
+    uint8_t min_level_pct;
+    uint8_t root_target_c;
+    uint8_t bar_target_x10;
+    uint8_t ph_target_x10;
+    uint8_t ec_target_x10;
+    bool dry_armed;
+    bool dry_trip;
+    uint8_t dry_low_s;
 
     /* Light schedule progress */
     uint16_t cycle_minute;      /* 0..1439 */
@@ -65,6 +77,17 @@ typedef struct {
     uint8_t hist_light[32];
     uint8_t hist_exhaust[32];
     uint8_t hist_bright[32];
+    uint8_t hist_temp[32];
+    uint8_t hist_rh[32];
+    uint8_t hist_soil[32];
+    uint8_t hist_vpd[32];
+    uint8_t hist_ph[32];
+    uint8_t hist_ec[32];
+    uint8_t hist_lux[32];
+    uint8_t hist_fan[32];
+    uint8_t hist_pump[32];
+    uint8_t hist_root[32];
+    uint8_t hist_bar[32];
     uint32_t light_on_s;
     uint32_t exhaust_on_s;
     uint32_t fan_on_s;
@@ -86,6 +109,8 @@ void grow_state_set_pump_enabled(grow_state_t *s, bool enabled);
 void grow_state_adjust_spray_sec(grow_state_t *s, int delta);
 void grow_state_adjust_pause_min(grow_state_t *s, int delta);
 void grow_state_set_ai_enabled(grow_state_t *s, bool enabled);
+void grow_state_set_light_pct(grow_state_t *s, uint8_t pct);
+void grow_state_set_exhaust_pct(grow_state_t *s, uint8_t pct);
 
 const grow_stage_profile_t *grow_stage_profile(grow_stage_t stage);
 float grow_calc_vpd_kpa(float temp_c, float rh_pct, float leaf_offset_c);

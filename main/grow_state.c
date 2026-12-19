@@ -65,19 +65,31 @@ void grow_state_init(grow_state_t *s)
     s->day_in_stage       = 24;
     s->temp_c             = 24.8f;
     s->humidity_pct       = 61.5f;
-    s->soil_moisture_pct  = 58.0f;
+    s->soil_moisture_pct  = 62.0f;
     s->co2_ppm            = 640;
+    s->ph                 = 5.8f;
+    s->ec                 = 1.4f;
+    s->root_c             = 19.4f;
+    s->pressure_bar       = 6.4f;
+    s->min_level_pct      = 15;
+    s->root_target_c      = 20;
+    s->bar_target_x10     = 65;
+    s->ph_target_x10      = 58;
+    s->ec_target_x10      = 14;
+    s->dry_armed          = true;
+    s->dry_trip           = false;
+    s->dry_low_s          = 0;
     s->cycle_minute       = 11 * 60 + 25; /* 11:25 into the day */
     s->light_intensity    = 80;
     s->light_on           = true;
     s->exhaust_on         = true;
     s->circ_fan_on        = true;
-    s->pump_enabled       = false;
-    s->pump_on            = false;
+    s->pump_enabled       = true;
+    s->pump_on            = true;
     s->pump_spraying      = true;
     s->pump_spray_sec     = 5;
     s->pump_pause_sec     = 5 * 60;
-    s->pump_phase_left    = 5;
+    s->pump_phase_left    = 3;
     s->exhaust_pct        = 55;
     s->ai_enabled         = false;
     s->ai_samples         = 0;
@@ -106,7 +118,9 @@ void grow_state_set_pump_enabled(grow_state_t *s, bool enabled)
     }
     s->pump_spraying = true;
     s->pump_phase_left = s->pump_spray_sec;
-    s->pump_on = s->soil_moisture_pct < 82.0f;
+    s->dry_trip = false;
+    s->dry_low_s = 0;
+    s->pump_on = s->soil_moisture_pct >= (float)s->min_level_pct;
 }
 
 void grow_state_adjust_spray_sec(grow_state_t *s, int delta)
@@ -129,6 +143,25 @@ void grow_state_adjust_pause_min(grow_state_t *s, int delta)
     if (!s->pump_spraying && s->pump_phase_left > s->pump_pause_sec) {
         s->pump_phase_left = s->pump_pause_sec;
     }
+}
+
+void grow_state_set_light_pct(grow_state_t *s, uint8_t pct)
+{
+    if (pct > 100) {
+        pct = 100;
+    }
+    s->light_intensity = pct;
+    s->light_on = pct > 0;
+}
+
+void grow_state_set_exhaust_pct(grow_state_t *s, uint8_t pct)
+{
+    if (pct > 100) {
+        pct = 100;
+    }
+    s->ai_enabled = false;
+    s->exhaust_pct = pct;
+    s->exhaust_on = pct > 0;
 }
 
 void grow_state_set_ai_enabled(grow_state_t *s, bool enabled)
@@ -182,7 +215,19 @@ void grow_state_set_stage(grow_state_t *s, grow_stage_t stage)
     const grow_stage_profile_t *p = grow_stage_profile(stage);
     s->temp_c       = p->target_temp_c;
     s->humidity_pct = p->target_rh_pct;
+    s->ec_target_x10 = (stage == GROW_STAGE_FLOWER) ? 18 : 14;
     s->vpd_kpa      = grow_calc_vpd_kpa(s->temp_c, s->humidity_pct, -1.5f);
+}
+
+static uint8_t clamp_u8(float v)
+{
+    if (v < 0.0f) {
+        return 0;
+    }
+    if (v > 100.0f) {
+        return 100;
+    }
+    return (uint8_t)(v + 0.5f);
 }
 
 void grow_state_step_demo(grow_state_t *s, uint32_t tick_ms)
@@ -206,16 +251,19 @@ void grow_state_step_demo(grow_state_t *s, uint32_t tick_ms)
     if (s->humidity_pct < 20.0f) s->humidity_pct = 20.0f;
     if (s->humidity_pct > 95.0f) s->humidity_pct = 95.0f;
 
-    if (!s->pump_enabled || s->soil_moisture_pct >= 82.0f) {
+    const float level_goal = 62.0f + 3.0f * sinf(t * 0.05f);
+    s->soil_moisture_pct += (level_goal - s->soil_moisture_pct) * 0.05f;
+    if (s->soil_moisture_pct < 8.0f) s->soil_moisture_pct = 8.0f;
+    if (s->soil_moisture_pct > 96.0f) s->soil_moisture_pct = 96.0f;
+
+    const float root_goal = (float)s->root_target_c - (s->pump_on ? 0.3f : 0.0f) + 0.12f * sinf(t * 0.2f);
+    s->root_c += (root_goal - s->root_c) * 0.15f;
+
+    const bool blocked = s->soil_moisture_pct < (float)s->min_level_pct || (s->dry_armed && s->dry_trip);
+    if (!s->pump_enabled || blocked) {
         s->pump_on = false;
-        if (s->soil_moisture_pct >= 82.0f) {
-            s->soil_moisture_pct = 82.0f;
-        }
     } else {
         s->pump_on = s->pump_spraying;
-        if (s->pump_on) {
-            s->soil_moisture_pct += 0.2f;
-        }
         if (s->pump_phase_left > 0) {
             s->pump_phase_left--;
         }
@@ -224,12 +272,23 @@ void grow_state_step_demo(grow_state_t *s, uint32_t tick_ms)
             s->pump_phase_left = s->pump_spraying ? s->pump_spray_sec : s->pump_pause_sec;
         }
     }
-    if (!s->pump_on) {
-        s->soil_moisture_pct -= 0.015f;
-        if (s->soil_moisture_pct < 38.0f) {
-            s->soil_moisture_pct = 38.0f;
+
+    const float pressure_goal = s->pump_on ? ((float)s->bar_target_x10 / 10.0f) : 0.3f;
+    s->pressure_bar += (pressure_goal - s->pressure_bar) * (s->pump_on ? 0.6f : 0.25f);
+    if (s->dry_armed && s->pump_enabled && s->soil_moisture_pct >= (float)s->min_level_pct
+        && s->pump_spraying && s->pressure_bar < 1.5f) {
+        if (s->dry_low_s < 255) {
+            s->dry_low_s++;
         }
+        if (s->dry_low_s >= 3) {
+            s->dry_trip = true;
+        }
+    } else {
+        s->dry_low_s = 0;
     }
+
+    s->ph += (((float)s->ph_target_x10 / 10.0f) - s->ph) * 0.1f;
+    s->ec += (((float)s->ec_target_x10 / 10.0f) - s->ec) * 0.1f;
 
     s->co2_ppm = (uint16_t)(580 + (s->light_on ? 80 : 140)
                             + (int)(28.0f * sinf(t * 0.09f)));
@@ -252,6 +311,17 @@ void grow_state_step_demo(grow_state_t *s, uint32_t tick_ms)
     s->hist_light[slot] = s->light_on ? s->light_intensity : 0;
     s->hist_exhaust[slot] = s->exhaust_on ? s->exhaust_pct : 0;
     s->hist_bright[slot] = (uint8_t)((s->display_brightness * 100U) / 255U);
+    s->hist_temp[slot] = clamp_u8((s->temp_c - 10.0f) * 100.0f / 30.0f);
+    s->hist_rh[slot] = clamp_u8(s->humidity_pct);
+    s->hist_soil[slot] = clamp_u8(s->soil_moisture_pct);
+    s->hist_vpd[slot] = clamp_u8(s->vpd_kpa * 100.0f / 2.4f);
+    s->hist_ph[slot] = clamp_u8((s->ph - 4.0f) * 100.0f / 4.0f);
+    s->hist_ec[slot] = clamp_u8(s->ec * 100.0f / 3.0f);
+    s->hist_lux[slot] = s->light_on ? s->light_intensity : 0;
+    s->hist_fan[slot] = s->circ_fan_on ? 100 : 0;
+    s->hist_pump[slot] = s->pump_on ? 100 : 0;
+    s->hist_root[slot] = clamp_u8((s->root_c - 14.0f) * 100.0f / 12.0f);
+    s->hist_bar[slot] = clamp_u8(s->pressure_bar * 10.0f);
     s->hist_i = (uint8_t)((s->hist_i + 1) % 32);
     if (s->hist_n < 32) s->hist_n++;
 }

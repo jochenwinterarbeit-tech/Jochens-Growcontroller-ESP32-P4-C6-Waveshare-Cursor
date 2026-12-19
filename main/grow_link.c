@@ -26,6 +26,16 @@ static bool s_wifi_up;
 static bool s_mqtt_up;
 static char s_id[24];
 static int s_publish_div;
+static bool s_radio_ready;
+static bool s_wifi_enabled = true;
+static volatile bool s_scan_req;
+static volatile bool s_scan_busy;
+static wifi_ap_record_t s_aps[12];
+static uint16_t s_ap_n;
+static char s_join_ssid[33];
+static char s_join_pass[65];
+static volatile bool s_join_req;
+static char s_wifi_msg[48];
 
 typedef struct {
     bool light_on_set;
@@ -266,16 +276,67 @@ static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
     (void)arg;
     (void)data;
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
-        esp_wifi_connect();
+        if (s_join_ssid[0]) {
+            esp_wifi_connect();
+        }
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         s_wifi_up = false;
         s_mqtt_up = false;
-        esp_wifi_connect();
+        if (s_wifi_enabled && s_join_ssid[0]) {
+            esp_wifi_connect();
+        }
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         s_wifi_up = true;
         ESP_LOGI(TAG, "WLAN steht, Broker %s", CONFIG_GROW_MQTT_URI);
         start_mqtt();
     }
+}
+
+static void scan_networks(void)
+{
+    wifi_scan_config_t scan = {0};
+    s_scan_busy = true;
+    esp_err_t err = esp_wifi_scan_start(&scan, true);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "WLAN-Suche fehlgeschlagen: %s", esp_err_to_name(err));
+        s_ap_n = 0;
+        snprintf(s_wifi_msg, sizeof(s_wifi_msg), "Suche fehlgeschlagen");
+        s_scan_busy = false;
+        return;
+    }
+    uint16_t count = 0;
+    esp_wifi_scan_get_ap_num(&count);
+    ESP_LOGI(TAG, "WLAN an, %u Netze gefunden", count);
+    if (count > 12) {
+        count = 12;
+    }
+    s_ap_n = 0;
+    if (count > 0 && esp_wifi_scan_get_ap_records(&count, s_aps) == ESP_OK) {
+        s_ap_n = count;
+        for (uint16_t i = 0; i < count; i++) {
+            ESP_LOGI(TAG, "  %s  %d dBm", (const char *)s_aps[i].ssid, s_aps[i].rssi);
+        }
+    }
+    if (s_ap_n == 0) {
+        snprintf(s_wifi_msg, sizeof(s_wifi_msg), "Keine Netze gefunden");
+    } else {
+        s_wifi_msg[0] = 0;
+    }
+    s_scan_busy = false;
+}
+
+static void join_network(void)
+{
+    wifi_config_t sta = {0};
+    strncpy((char *)sta.sta.ssid, s_join_ssid, sizeof(sta.sta.ssid) - 1);
+    strncpy((char *)sta.sta.password, s_join_pass, sizeof(sta.sta.password) - 1);
+    sta.sta.threshold.authmode = s_join_pass[0] ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
+    esp_wifi_disconnect();
+    if (esp_wifi_set_config(WIFI_IF_STA, &sta) != ESP_OK || esp_wifi_connect() != ESP_OK) {
+        snprintf(s_wifi_msg, sizeof(s_wifi_msg), "Anmeldung fehlgeschlagen");
+        return;
+    }
+    snprintf(s_wifi_msg, sizeof(s_wifi_msg), "Verbinde %s", s_join_ssid);
 }
 
 static void link_task(void *arg)
@@ -293,39 +354,55 @@ static void link_task(void *arg)
         ESP_ERROR_CHECK(err);
     }
 
-    if (!strlen(CONFIG_GROW_WIFI_SSID)) {
-        ESP_LOGW(TAG, "WLAN-Name ist leer. Unter Growpanel link in menuconfig eintragen, 2.4 GHz.");
-        vTaskDelete(NULL);
-        return;
-    }
-
     uint8_t mac[6];
     esp_read_mac(mac, ESP_MAC_WIFI_STA);
     snprintf(s_id, sizeof(s_id), "growpanel_%02x%02x%02x", mac[3], mac[4], mac[5]);
 
     esp_netif_create_default_wifi_sta();
     wifi_init_config_t wifi_cfg = WIFI_INIT_CONFIG_DEFAULT();
-    ESP_ERROR_CHECK(esp_wifi_init(&wifi_cfg));
+    err = esp_wifi_init(&wifi_cfg);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "C6-WLAN startet nicht: %s", esp_err_to_name(err));
+        vTaskDelete(NULL);
+        return;
+    }
     ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, wifi_event, NULL));
     ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, wifi_event, NULL));
-
-    wifi_config_t sta = {0};
-    strncpy((char *)sta.sta.ssid, CONFIG_GROW_WIFI_SSID, sizeof(sta.sta.ssid) - 1);
-    strncpy((char *)sta.sta.password, CONFIG_GROW_WIFI_PASSWORD, sizeof(sta.sta.password) - 1);
-    sta.sta.threshold.authmode = strlen(CONFIG_GROW_WIFI_PASSWORD) ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
-
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
-    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &sta));
+    ESP_ERROR_CHECK(esp_wifi_set_country_code("DE", true));
+
     ESP_ERROR_CHECK(esp_wifi_start());
-    ESP_LOGI(TAG, "Suche %s ueber das C6", CONFIG_GROW_WIFI_SSID);
-    vTaskDelete(NULL);
+    s_radio_ready = true;
+    if (strlen(CONFIG_GROW_WIFI_SSID)) {
+        wifi_config_t sta = {0};
+        strncpy((char *)sta.sta.ssid, CONFIG_GROW_WIFI_SSID, sizeof(sta.sta.ssid) - 1);
+        strncpy((char *)sta.sta.password, CONFIG_GROW_WIFI_PASSWORD, sizeof(sta.sta.password) - 1);
+        sta.sta.threshold.authmode = strlen(CONFIG_GROW_WIFI_PASSWORD) ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
+        ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &sta));
+        strncpy(s_join_ssid, CONFIG_GROW_WIFI_SSID, sizeof(s_join_ssid) - 1);
+        ESP_LOGI(TAG, "Suche %s ueber das C6", CONFIG_GROW_WIFI_SSID);
+    } else {
+        ESP_LOGW(TAG, "WLAN ist an. Netz auf dem Panel waehlen.");
+    }
+
+    while (true) {
+        if (s_join_req && s_wifi_enabled) {
+            s_join_req = false;
+            join_network();
+        }
+        if (s_scan_req && s_wifi_enabled) {
+            s_scan_req = false;
+            scan_networks();
+        }
+        vTaskDelay(pdMS_TO_TICKS(200));
+    }
 }
 
 void grow_link_start(grow_state_t *state)
 {
     s_state = state;
     s_lock = xSemaphoreCreateMutex();
-    xTaskCreate(link_task, "growlink", 6144, NULL, 4, NULL);
+    xTaskCreate(link_task, "growlink", 8192, NULL, 4, NULL);
 }
 
 void grow_link_apply(grow_state_t *state)
@@ -365,6 +442,95 @@ void grow_link_apply(grow_state_t *state)
         state->day_in_stage = cmd.day;
     }
     (void)s_state;
+}
+
+bool grow_link_wifi_ready(void)
+{
+    return s_radio_ready;
+}
+
+bool grow_link_wifi_connected(void)
+{
+    return s_wifi_up;
+}
+
+const char *grow_link_wifi_ssid(void)
+{
+    return s_join_ssid;
+}
+
+bool grow_link_wifi_enabled(void)
+{
+    return s_wifi_enabled;
+}
+
+void grow_link_wifi_set_enabled(bool on)
+{
+    s_wifi_enabled = on;
+    if (!s_radio_ready) {
+        return;
+    }
+    if (on) {
+        esp_wifi_start();
+        s_scan_req = true;
+    } else {
+        s_wifi_up = false;
+        s_scan_req = false;
+        esp_wifi_disconnect();
+        esp_wifi_stop();
+        s_wifi_msg[0] = 0;
+    }
+}
+
+void grow_link_wifi_scan(void)
+{
+    if (s_wifi_enabled && s_radio_ready) {
+        s_scan_req = true;
+        snprintf(s_wifi_msg, sizeof(s_wifi_msg), "Sucht Netze");
+    }
+}
+
+bool grow_link_wifi_scanning(void)
+{
+    return s_scan_busy || s_scan_req;
+}
+
+int grow_link_wifi_count(void)
+{
+    return s_ap_n;
+}
+
+bool grow_link_wifi_get(int index, char *ssid, size_t ssid_len, int *rssi, bool *secure)
+{
+    if (index < 0 || index >= s_ap_n || !ssid || ssid_len == 0) {
+        return false;
+    }
+    strncpy(ssid, (const char *)s_aps[index].ssid, ssid_len - 1);
+    ssid[ssid_len - 1] = 0;
+    if (rssi) {
+        *rssi = s_aps[index].rssi;
+    }
+    if (secure) {
+        *secure = s_aps[index].authmode != WIFI_AUTH_OPEN;
+    }
+    return true;
+}
+
+void grow_link_wifi_join(const char *ssid, const char *password)
+{
+    if (!ssid || !ssid[0]) {
+        return;
+    }
+    strncpy(s_join_ssid, ssid, sizeof(s_join_ssid) - 1);
+    s_join_ssid[sizeof(s_join_ssid) - 1] = 0;
+    strncpy(s_join_pass, password ? password : "", sizeof(s_join_pass) - 1);
+    s_join_pass[sizeof(s_join_pass) - 1] = 0;
+    s_join_req = true;
+}
+
+const char *grow_link_wifi_message(void)
+{
+    return s_wifi_msg;
 }
 
 void grow_link_publish(const grow_state_t *state)

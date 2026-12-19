@@ -4,6 +4,9 @@
 #include "esp_check.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "nvs_flash.h"
+#include <sys/time.h>
+#include <time.h>
 
 #include "esp_lcd_rpi_dsi.h"
 #include "esp_lvgl_port.h"
@@ -11,6 +14,7 @@
 #include "grow_state.h"
 #include "grow_ui.h"
 #include "grow_link.h"
+#include "grow_touch.h"
 
 static const char *TAG = "growpanel";
 
@@ -26,18 +30,32 @@ static void apply_backlight(uint8_t brightness, void *ctx)
 
 void app_main(void)
 {
+    esp_err_t nvs_err = nvs_flash_init();
+    if (nvs_err == ESP_ERR_NVS_NO_FREE_PAGES || nvs_err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        ESP_ERROR_CHECK(nvs_flash_erase());
+        nvs_err = nvs_flash_init();
+    }
+    ESP_ERROR_CHECK(nvs_err);
+
+    time_t now = time(NULL);
+    if (now < 1700000000) {
+        struct timeval tv = { .tv_sec = 1797641160, .tv_usec = 0 }; /* 19.12.2026 01:46 */
+        settimeofday(&tv, NULL);
+    }
+
     grow_state_init(&s_state);
 
-    /* 1. Bring up the Hosyond 5" 800x480 MIPI-DSI panel + FT5x06 touch */
+    /* 1. Bring up the Hosyond 5" 800x480 MIPI-DSI panel. Touch is started below. */
     esp_lcd_rpi_dsi_config_t dsi_cfg = ESP_LCD_RPI_DSI_DEFAULT_CONFIG();
     dsi_cfg.brightness = s_state.display_brightness;
     dsi_cfg.num_fbs = 2;
+    dsi_cfg.flags.enable_touch = false;
 
     esp_lcd_rpi_dsi_handle_t rpi_disp = NULL;
     ESP_ERROR_CHECK(esp_lcd_rpi_dsi_start(&dsi_cfg, &rpi_disp));
 
     esp_lcd_panel_handle_t panel = esp_lcd_rpi_dsi_get_panel(rpi_disp);
-    esp_lcd_touch_handle_t touch = esp_lcd_rpi_dsi_get_touch(rpi_disp);
+    esp_err_t touch_err = grow_touch_start(esp_lcd_rpi_dsi_get_i2c_bus(rpi_disp));
 
     /* 2. Start LVGL port */
     lvgl_port_cfg_t lvgl_cfg = ESP_LVGL_PORT_INIT_CONFIG();
@@ -67,14 +85,13 @@ void app_main(void)
         return;
     }
 
-    if (touch) {
-        const lvgl_port_touch_cfg_t touch_cfg = {
-            .disp   = lv_disp,
-            .handle = touch,
-        };
-        lvgl_port_add_touch(&touch_cfg);
-    } else {
-        ESP_LOGW(TAG, "FT5x06 touch controller not detected on I2C 0x38");
+    if (touch_err == ESP_OK && lvgl_port_lock(0)) {
+        if (!grow_touch_add_to_lvgl(lv_disp)) {
+            ESP_LOGE(TAG, "Touch konnte nicht an LVGL gebunden werden");
+        }
+        lvgl_port_unlock();
+    } else if (touch_err != ESP_OK) {
+        ESP_LOGW(TAG, "FT5426 Touch nicht bereit");
     }
 
     /* 3. Build the Growpanel UI */

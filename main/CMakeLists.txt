@@ -4,6 +4,7 @@ idf_component_register(
         "grow_state.c"
         "grow_ui.c"
         "grow_link.c"
+        "grow_touch.c"
     INCLUDE_DIRS
         "."
     REQUIRES
@@ -17,4 +18,5 @@ idf_component_register(
         nvs_flash
         mqtt
         json
+        esp_driver_i2c
 )
