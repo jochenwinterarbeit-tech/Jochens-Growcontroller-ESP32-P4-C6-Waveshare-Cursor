@@ -1,5 +1,7 @@
 # Jochens-Growcontroller-ESP32-P4-C6-Waveshare-Cursor Home Assistant Ready
 
+**Work in progress.** The panel is not finished yet. The dashboard, touch, Bluetooth advertising, and Wi-Fi join are on the device. Home Assistant control still needs a broker on the network.
+
 Hey folks, I came up with a project and thought I'd start a grow controller on an ESP32-P4 and a C6. I'm a complete beginner in this area, so I got some AI help with Cursor, and this is what came out:
 
 A color dashboard for a Waveshare ESP32-P4 with ESP32-C6 and a Hosyond 5-inch 800×480 MIPI-DSI touch display. The overview shows VPD, temperature, humidity, substrate moisture, and the light cycle. The settings page covers the grow day, the stage, LED power, exhaust speed, display brightness, and the light, exhaust, circulation, and watering switches.

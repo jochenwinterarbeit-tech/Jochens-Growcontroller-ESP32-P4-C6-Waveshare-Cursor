@@ -15,6 +15,7 @@
 #include "grow_ui.h"
 #include "grow_link.h"
 #include "grow_touch.h"
+#include "grow_bt.h"
 
 static const char *TAG = "growpanel";
 
@@ -107,6 +108,7 @@ void app_main(void)
 
     ESP_LOGI(TAG, "Growpanel ready on 800x480 MIPI-DSI");
     grow_link_start(&s_state);
+    grow_bt_start();
 
     /* 4. Periodic demo telemetry refresh (replace with real I2C sensors on esp_lcd_rpi_dsi_get_i2c_bus()) */
     while (true) {

@@ -5,6 +5,7 @@ idf_component_register(
         "grow_ui.c"
         "grow_link.c"
         "grow_touch.c"
+        "grow_bt.c"
     INCLUDE_DIRS
         "."
     REQUIRES
@@ -19,4 +20,5 @@ idf_component_register(
         mqtt
         json
         esp_driver_i2c
+        bt
 )

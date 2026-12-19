@@ -35,6 +35,8 @@ static uint16_t s_ap_n;
 static char s_join_ssid[33];
 static char s_join_pass[65];
 static volatile bool s_join_req;
+static volatile bool s_sta_started;
+static TickType_t s_reconnect_at;
 static char s_wifi_msg[48];
 
 typedef struct {
@@ -239,6 +241,9 @@ static void mqtt_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         ESP_LOGI(TAG, "MQTT verbunden, Home Assistant sieht das Panel");
     } else if (id == MQTT_EVENT_DISCONNECTED) {
         s_mqtt_up = false;
+        ESP_LOGW(TAG, "MQTT getrennt");
+    } else if (id == MQTT_EVENT_ERROR) {
+        ESP_LOGE(TAG, "MQTT-Fehler, Broker %s", CONFIG_GROW_MQTT_URI);
     } else if (id == MQTT_EVENT_DATA) {
         char topic[64];
         int n = ev->topic_len < (int)sizeof(topic) - 1 ? ev->topic_len : (int)sizeof(topic) - 1;
@@ -274,18 +279,22 @@ static void start_mqtt(void)
 static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     (void)arg;
-    (void)data;
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
-        if (s_join_ssid[0]) {
-            esp_wifi_connect();
-        }
+        s_sta_started = true;
+        ESP_LOGI(TAG, "WLAN-Radio bereit");
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+        const wifi_event_sta_disconnected_t *disc = data;
         s_wifi_up = false;
         s_mqtt_up = false;
-        if (s_wifi_enabled && s_join_ssid[0]) {
-            esp_wifi_connect();
+        ESP_LOGW(TAG, "WLAN getrennt, Grund %u", disc ? disc->reason : 0);
+        if (s_wifi_enabled && s_join_ssid[0] && s_reconnect_at == 0) {
+            s_reconnect_at = xTaskGetTickCount() + pdMS_TO_TICKS(12000);
+            if (s_reconnect_at == 0) {
+                s_reconnect_at = 1;
+            }
         }
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
+        s_reconnect_at = 0;
         s_wifi_up = true;
         ESP_LOGI(TAG, "WLAN steht, Broker %s", CONFIG_GROW_MQTT_URI);
         start_mqtt();
@@ -294,7 +303,12 @@ static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 
 static void scan_networks(void)
 {
-    wifi_scan_config_t scan = {0};
+    wifi_scan_config_t scan = {
+        .show_hidden = true,
+        .scan_type = WIFI_SCAN_TYPE_ACTIVE,
+        .scan_time.active.min = 120,
+        .scan_time.active.max = 350,
+    };
     s_scan_busy = true;
     esp_err_t err = esp_wifi_scan_start(&scan, true);
     if (err != ESP_OK) {
@@ -325,12 +339,22 @@ static void scan_networks(void)
     s_scan_busy = false;
 }
 
+static void fill_sta_config(wifi_config_t *sta)
+{
+    memset(sta, 0, sizeof(*sta));
+    strncpy((char *)sta->sta.ssid, s_join_ssid, sizeof(sta->sta.ssid) - 1);
+    strncpy((char *)sta->sta.password, s_join_pass, sizeof(sta->sta.password) - 1);
+    sta->sta.threshold.authmode = s_join_pass[0] ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
+    sta->sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
+    sta->sta.pmf_cfg.capable = true;
+    sta->sta.pmf_cfg.required = false;
+    sta->sta.sae_pwe_h2e = WPA3_SAE_PWE_BOTH;
+}
+
 static void join_network(void)
 {
-    wifi_config_t sta = {0};
-    strncpy((char *)sta.sta.ssid, s_join_ssid, sizeof(sta.sta.ssid) - 1);
-    strncpy((char *)sta.sta.password, s_join_pass, sizeof(sta.sta.password) - 1);
-    sta.sta.threshold.authmode = s_join_pass[0] ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
+    wifi_config_t sta;
+    fill_sta_config(&sta);
     esp_wifi_disconnect();
     if (esp_wifi_set_config(WIFI_IF_STA, &sta) != ESP_OK || esp_wifi_connect() != ESP_OK) {
         snprintf(s_wifi_msg, sizeof(s_wifi_msg), "Anmeldung fehlgeschlagen");
@@ -369,18 +393,40 @@ static void link_task(void *arg)
     ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, wifi_event, NULL));
     ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, wifi_event, NULL));
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
-    ESP_ERROR_CHECK(esp_wifi_set_country_code("DE", true));
+    ESP_ERROR_CHECK(esp_wifi_set_country_code("DE", false));
+
+    if (strlen(CONFIG_GROW_WIFI_SSID)) {
+        strncpy(s_join_ssid, CONFIG_GROW_WIFI_SSID, sizeof(s_join_ssid) - 1);
+        strncpy(s_join_pass, CONFIG_GROW_WIFI_PASSWORD, sizeof(s_join_pass) - 1);
+        wifi_config_t sta;
+        fill_sta_config(&sta);
+        ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &sta));
+    }
 
     ESP_ERROR_CHECK(esp_wifi_start());
+    esp_wifi_set_ps(WIFI_PS_NONE);
     s_radio_ready = true;
-    if (strlen(CONFIG_GROW_WIFI_SSID)) {
-        wifi_config_t sta = {0};
-        strncpy((char *)sta.sta.ssid, CONFIG_GROW_WIFI_SSID, sizeof(sta.sta.ssid) - 1);
-        strncpy((char *)sta.sta.password, CONFIG_GROW_WIFI_PASSWORD, sizeof(sta.sta.password) - 1);
-        sta.sta.threshold.authmode = strlen(CONFIG_GROW_WIFI_PASSWORD) ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
-        ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &sta));
-        strncpy(s_join_ssid, CONFIG_GROW_WIFI_SSID, sizeof(s_join_ssid) - 1);
-        ESP_LOGI(TAG, "Suche %s ueber das C6", CONFIG_GROW_WIFI_SSID);
+    for (int i = 0; i < 50 && !s_sta_started; i++) {
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+    if (s_join_ssid[0]) {
+        bool seen = false;
+        ESP_LOGI(TAG, "Suche %s ueber das C6", s_join_ssid);
+        scan_networks();
+        if (s_ap_n == 0) {
+            vTaskDelay(pdMS_TO_TICKS(1000));
+            scan_networks();
+        }
+        for (uint16_t i = 0; i < s_ap_n; i++) {
+            if (strcmp((const char *)s_aps[i].ssid, s_join_ssid) == 0) {
+                seen = true;
+                ESP_LOGI(TAG, "Netz sichtbar, %d dBm, auth %d", s_aps[i].rssi, s_aps[i].authmode);
+            }
+        }
+        if (!seen) {
+            ESP_LOGW(TAG, "Netz im 2.4-GHz-Band nicht sichtbar");
+        }
+        esp_wifi_connect();
     } else {
         ESP_LOGW(TAG, "WLAN ist an. Netz auf dem Panel waehlen.");
     }
@@ -393,6 +439,10 @@ static void link_task(void *arg)
         if (s_scan_req && s_wifi_enabled) {
             s_scan_req = false;
             scan_networks();
+        }
+        if (s_reconnect_at && xTaskGetTickCount() >= s_reconnect_at && s_wifi_enabled && s_join_ssid[0]) {
+            s_reconnect_at = 0;
+            esp_wifi_connect();
         }
         vTaskDelay(pdMS_TO_TICKS(200));
     }

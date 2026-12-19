@@ -10,6 +10,7 @@
 #include "nvs.h"
 
 #include "grow_link.h"
+#include "grow_bt.h"
 
 #define COL_BG        lv_color_hex(0x080A10)
 #define COL_SURFACE   lv_color_hex(0x12151C)
@@ -619,6 +620,7 @@ static void on_switch(lv_event_t *e)
         grow_link_wifi_set_enabled(on);
     } else if (sw == s_ui.sw_bt) {
         s_ui.bt_on = on;
+        grow_bt_set_visible(on);
     }
     grow_ui_refresh();
 }
@@ -1328,6 +1330,7 @@ static void build_calendar(lv_obj_t *scr)
 void grow_ui_init(const grow_ui_config_t *cfg)
 {
     memset(&s_ui, 0, sizeof(s_ui));
+    s_ui.bt_on = true;
     s_ui.state = cfg->state;
     s_ui.on_brightness = cfg->on_brightness;
     s_ui.cb_ctx = cfg->cb_ctx;
@@ -1591,7 +1594,13 @@ void grow_ui_refresh(void)
         }
     }
 
-    lv_label_set_text(s_ui.bt_stat, s_ui.bt_on ? "Sichtbar fuer die Einrichtung" : "Bluetooth aus");
+    if (!s_ui.bt_on) {
+        lv_label_set_text(s_ui.bt_stat, "Bluetooth aus");
+    } else if (grow_bt_visible()) {
+        lv_label_set_text(s_ui.bt_stat, "Sichtbar als Growpanel");
+    } else {
+        lv_label_set_text(s_ui.bt_stat, "Bluetooth startet");
+    }
     if (s_ui.bt_on) lv_obj_add_state(s_ui.sw_bt, LV_STATE_CHECKED);
     else lv_obj_clear_state(s_ui.sw_bt, LV_STATE_CHECKED);
 
