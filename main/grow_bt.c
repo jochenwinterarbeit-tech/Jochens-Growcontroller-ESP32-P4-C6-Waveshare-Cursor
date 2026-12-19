@@ -3,21 +3,124 @@
 #include <string.h>
 
 #include "esp_log.h"
+#include "grow_link.h"
+#include "host/ble_att.h"
+#include "host/ble_gatt.h"
 #include "host/ble_hs.h"
+#include "host/ble_hs_mbuf.h"
+#include "host/ble_uuid.h"
 #include "host/util/util.h"
 #include "nimble/nimble_port.h"
 #include "nimble/nimble_port_freertos.h"
+#include "os/os_mbuf.h"
 #include "services/gap/ble_svc_gap.h"
 #include "services/gatt/ble_svc_gatt.h"
 
 static const char *TAG = "growbt";
 static const char *NAME = "Growpanel";
 
+/* 8F1C0001-7B3A-4C2E-9D11-6A5B4C3D2E1F and the two characteristics, little endian. */
+static const ble_uuid128_t s_svc_uuid =
+    BLE_UUID128_INIT(0x1f, 0x2e, 0x3d, 0x4c, 0x5b, 0x6a, 0x11, 0x9d,
+                     0x2e, 0x4c, 0x3a, 0x7b, 0x01, 0x00, 0x1c, 0x8f);
+static const ble_uuid128_t s_cmd_uuid =
+    BLE_UUID128_INIT(0x1f, 0x2e, 0x3d, 0x4c, 0x5b, 0x6a, 0x11, 0x9d,
+                     0x2e, 0x4c, 0x3a, 0x7b, 0x02, 0x00, 0x1c, 0x8f);
+static const ble_uuid128_t s_state_uuid =
+    BLE_UUID128_INIT(0x1f, 0x2e, 0x3d, 0x4c, 0x5b, 0x6a, 0x11, 0x9d,
+                     0x2e, 0x4c, 0x3a, 0x7b, 0x03, 0x00, 0x1c, 0x8f);
+
 static uint8_t s_addr_type;
 static bool s_synced;
 static bool s_want = true;
+static uint16_t s_cmd_handle;
+static uint16_t s_state_handle;
+static char s_last_state[160];
 
 static void start_adv(void);
+
+static void accept_command(const char *text)
+{
+    while (*text == ' ') {
+        text++;
+    }
+    const char *sep = strpbrk(text, " =");
+    if (!sep || sep == text) {
+        ESP_LOGW(TAG, "Befehl unleserlich");
+        return;
+    }
+    char name[16];
+    size_t nlen = (size_t)(sep - text);
+    if (nlen >= sizeof(name)) {
+        return;
+    }
+    memcpy(name, text, nlen);
+    name[nlen] = '\0';
+    while (*sep == ' ' || *sep == '=') {
+        sep++;
+    }
+    char value[32];
+    strncpy(value, sep, sizeof(value) - 1);
+    value[sizeof(value) - 1] = '\0';
+    size_t vlen = strlen(value);
+    while (vlen > 0 && (value[vlen - 1] == ' ' || value[vlen - 1] == '\n' || value[vlen - 1] == '\r')) {
+        value[--vlen] = '\0';
+    }
+    if (vlen == 0) {
+        return;
+    }
+    grow_link_command(name, value);
+}
+
+static int gatt_access(uint16_t conn_handle, uint16_t attr_handle,
+                       struct ble_gatt_access_ctxt *ctxt, void *arg)
+{
+    (void)conn_handle;
+    (void)arg;
+    if (attr_handle == s_cmd_handle && ctxt->op == BLE_GATT_ACCESS_OP_WRITE_CHR) {
+        char buf[80];
+        uint16_t len = 0;
+        int rc = ble_hs_mbuf_to_flat(ctxt->om, buf, sizeof(buf) - 1, &len);
+        if (rc != 0) {
+            return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+        }
+        buf[len] = '\0';
+        accept_command(buf);
+        return 0;
+    }
+    if (attr_handle == s_state_handle && ctxt->op == BLE_GATT_ACCESS_OP_READ_CHR) {
+        char text[160];
+        grow_link_format_state(text, sizeof(text));
+        int rc = os_mbuf_append(ctxt->om, text, strlen(text));
+        return rc == 0 ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;
+    }
+    return BLE_ATT_ERR_UNLIKELY;
+}
+
+static struct ble_gatt_chr_def s_chrs[] = {
+    {
+        .uuid = &s_cmd_uuid.u,
+        .access_cb = gatt_access,
+        .flags = BLE_GATT_CHR_F_WRITE | BLE_GATT_CHR_F_WRITE_NO_RSP,
+        .val_handle = &s_cmd_handle,
+    },
+    {
+        .uuid = &s_state_uuid.u,
+        .access_cb = gatt_access,
+        .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_NOTIFY,
+        .val_handle = &s_state_handle,
+    },
+    {0},
+};
+
+static struct ble_gatt_svc_def s_svcs[] = {
+    {
+        .type = BLE_GATT_SVC_TYPE_PRIMARY,
+        .uuid = &s_svc_uuid.u,
+        .characteristics = s_chrs,
+    },
+    {0},
+};
 
 static int gap_event(struct ble_gap_event *event, void *arg)
 {
@@ -31,6 +134,7 @@ static int gap_event(struct ble_gap_event *event, void *arg)
         return 0;
     case BLE_GAP_EVENT_DISCONNECT:
         ESP_LOGI(TAG, "Getrennt, grund %d", event->disconnect.reason);
+        s_last_state[0] = '\0';
         if (s_want) {
             start_adv();
         }
@@ -39,6 +143,9 @@ static int gap_event(struct ble_gap_event *event, void *arg)
         if (s_want) {
             start_adv();
         }
+        return 0;
+    case BLE_GAP_EVENT_SUBSCRIBE:
+        ESP_LOGI(TAG, "Zustand abonnieren %d", event->subscribe.cur_notify);
         return 0;
     default:
         return 0;
@@ -90,6 +197,7 @@ static void on_sync(void)
     ble_hs_id_copy_addr(s_addr_type, addr, NULL);
     ESP_LOGI(TAG, "Bluetooth-Adresse %02x:%02x:%02x:%02x:%02x:%02x",
              addr[5], addr[4], addr[3], addr[2], addr[1], addr[0]);
+    ble_att_set_preferred_mtu(256);
     s_synced = true;
     if (s_want) {
         start_adv();
@@ -121,6 +229,13 @@ void grow_bt_start(void)
     ble_hs_cfg.sm_io_cap = BLE_HS_IO_NO_INPUT_OUTPUT;
     ble_svc_gap_init();
     ble_svc_gatt_init();
+    int rc = ble_gatts_count_cfg(s_svcs);
+    if (rc == 0) {
+        rc = ble_gatts_add_svcs(s_svcs);
+    }
+    if (rc != 0) {
+        ESP_LOGE(TAG, "Befehlskanal fehlt, rc %d", rc);
+    }
     ble_svc_gap_device_name_set(NAME);
     nimble_port_freertos_init(host_task);
 }
@@ -144,4 +259,19 @@ void grow_bt_set_visible(bool on)
 bool grow_bt_visible(void)
 {
     return s_want && s_synced && ble_gap_adv_active();
+}
+
+void grow_bt_publish_state(void)
+{
+    if (!s_synced || s_state_handle == 0) {
+        return;
+    }
+    char text[sizeof(s_last_state)];
+    grow_link_format_state(text, sizeof(text));
+    if (strcmp(text, s_last_state) == 0) {
+        return;
+    }
+    strncpy(s_last_state, text, sizeof(s_last_state) - 1);
+    s_last_state[sizeof(s_last_state) - 1] = '\0';
+    ble_gatts_chr_updated(s_state_handle);
 }

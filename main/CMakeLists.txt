@@ -19,6 +19,7 @@ idf_component_register(
         nvs_flash
         mqtt
         json
+        lwip
         esp_driver_i2c
         bt
 )

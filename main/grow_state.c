@@ -293,7 +293,6 @@ void grow_state_step_demo(grow_state_t *s, uint32_t tick_ms)
     s->co2_ppm = (uint16_t)(580 + (s->light_on ? 80 : 140)
                             + (int)(28.0f * sinf(t * 0.09f)));
 
-    s->cycle_minute = (uint16_t)((s->cycle_minute + 1) % 1440);
     s->vpd_kpa = grow_calc_vpd_kpa(s->temp_c, s->humidity_pct, -1.5f);
 
     if (s->light_on) s->light_on_s++;

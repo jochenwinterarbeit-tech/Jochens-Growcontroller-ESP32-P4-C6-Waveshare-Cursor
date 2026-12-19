@@ -11,8 +11,15 @@ extern "C" {
  * Safe to call after the display is up. An empty SSID leaves the radio idle. */
 void grow_link_start(grow_state_t *state);
 
-/* Apply commands that arrived from Home Assistant. Call from the UI loop. */
+/* Apply commands that arrived from Home Assistant or Bluetooth. Call from the UI loop. */
 void grow_link_apply(grow_state_t *state);
+
+/* Queue one command. name is light, fan, pump, ai, exhaust, bright, day, or stage.
+ * payload is ON/OFF or a number. Safe to call from the Bluetooth host task. */
+void grow_link_command(const char *name, const char *payload);
+
+/* Short ASCII snapshot for the Bluetooth state characteristic. */
+void grow_link_format_state(char *buf, size_t len);
 
 /* Publish the current readings. Call from the UI loop about once a second. */
 void grow_link_publish(const grow_state_t *state);

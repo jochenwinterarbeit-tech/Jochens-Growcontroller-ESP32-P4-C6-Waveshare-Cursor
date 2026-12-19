@@ -5,6 +5,7 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "nvs_flash.h"
+#include <stdlib.h>
 #include <sys/time.h>
 #include <time.h>
 
@@ -38,13 +39,19 @@ void app_main(void)
     }
     ESP_ERROR_CHECK(nvs_err);
 
+    setenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3", 1);
+    tzset();
     time_t now = time(NULL);
     if (now < 1700000000) {
-        struct timeval tv = { .tv_sec = 1797641160, .tv_usec = 0 }; /* 19.12.2026 01:46 */
+        struct timeval tv = { .tv_sec = 1797647979, .tv_usec = 0 }; /* 19.12.2026 03:39 */
         settimeofday(&tv, NULL);
+        now = tv.tv_sec;
     }
+    struct tm tm_now;
+    localtime_r(&now, &tm_now);
 
     grow_state_init(&s_state);
+    s_state.cycle_minute = (uint16_t)(tm_now.tm_hour * 60 + tm_now.tm_min);
 
     /* 1. Bring up the Hosyond 5" 800x480 MIPI-DSI panel. Touch is started below. */
     esp_lcd_rpi_dsi_config_t dsi_cfg = ESP_LCD_RPI_DSI_DEFAULT_CONFIG();
@@ -117,8 +124,13 @@ void app_main(void)
         if (lvgl_port_lock(100)) {
             grow_link_apply(&s_state);
             grow_state_step_demo(&s_state, now_ms);
+            time_t wall = time(NULL);
+            struct tm wall_tm;
+            localtime_r(&wall, &wall_tm);
+            s_state.cycle_minute = (uint16_t)(wall_tm.tm_hour * 60 + wall_tm.tm_min);
             grow_ui_refresh();
             grow_link_publish(&s_state);
+            grow_bt_publish_state();
             lvgl_port_unlock();
         }
     }

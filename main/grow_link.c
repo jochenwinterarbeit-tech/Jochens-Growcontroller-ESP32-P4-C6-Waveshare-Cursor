@@ -14,6 +14,9 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include <sys/time.h>
+
+#include "esp_sntp.h"
 #include "mqtt_client.h"
 #include "nvs_flash.h"
 
@@ -38,6 +41,25 @@ static volatile bool s_join_req;
 static volatile bool s_sta_started;
 static TickType_t s_reconnect_at;
 static char s_wifi_msg[48];
+static bool s_sntp_started;
+
+static void on_time_sync(struct timeval *tv)
+{
+    (void)tv;
+    ESP_LOGI(TAG, "Uhr synchronisiert");
+}
+
+static void start_clock_sync(void)
+{
+    if (s_sntp_started) {
+        return;
+    }
+    s_sntp_started = true;
+    esp_sntp_setoperatingmode(ESP_SNTP_OPMODE_POLL);
+    esp_sntp_setservername(0, "pool.ntp.org");
+    esp_sntp_set_time_sync_notification_cb(on_time_sync);
+    esp_sntp_init();
+}
 
 typedef struct {
     bool light_on_set;
@@ -104,23 +126,12 @@ static void remember_switch(const char *topic, const char *payload, int len)
     }
 }
 
-static void on_command(const char *topic, int topic_len, const char *payload, int len)
+void grow_link_command(const char *name, const char *payload)
 {
-    const char *leaf = NULL;
-    for (int i = 0; i < topic_len; i++) {
-        if (topic[i] == '/') {
-            leaf = topic + i + 1;
-        }
-    }
-    if (!leaf || !*leaf) {
+    if (!s_lock || !name || !name[0] || !payload) {
         return;
     }
-    char name[16];
-    size_t n = strlen(leaf);
-    if (n >= sizeof(name)) {
-        return;
-    }
-    memcpy(name, leaf, n + 1);
+    int len = (int)strlen(payload);
 
     xSemaphoreTake(s_lock, portMAX_DELAY);
     if (strcmp(name, "exhaust") == 0) {
@@ -146,6 +157,60 @@ static void on_command(const char *topic, int topic_len, const char *payload, in
         remember_switch(name, payload, len);
     }
     xSemaphoreGive(s_lock);
+    ESP_LOGI(TAG, "Befehl %s %s", name, payload);
+}
+
+static void on_command(const char *topic, int topic_len, const char *payload, int len)
+{
+    const char *leaf = NULL;
+    for (int i = 0; i < topic_len; i++) {
+        if (topic[i] == '/') {
+            leaf = topic + i + 1;
+        }
+    }
+    if (!leaf || !*leaf) {
+        return;
+    }
+    char name[16];
+    size_t n = strlen(leaf);
+    if (n >= sizeof(name)) {
+        return;
+    }
+    memcpy(name, leaf, n + 1);
+
+    char value[48];
+    if (len < 0) {
+        len = 0;
+    }
+    if (len >= (int)sizeof(value)) {
+        len = (int)sizeof(value) - 1;
+    }
+    if (payload && len > 0) {
+        memcpy(value, payload, (size_t)len);
+    }
+    value[len] = '\0';
+    grow_link_command(name, value);
+}
+
+void grow_link_format_state(char *buf, size_t len)
+{
+    if (!buf || len == 0) {
+        return;
+    }
+    buf[0] = '\0';
+    if (!s_state) {
+        return;
+    }
+    snprintf(buf, len,
+             "light=%d fan=%d pump=%d ai=%d exhaust=%u bright=%u day=%u stage=%s",
+             s_state->light_on ? 1 : 0,
+             s_state->circ_fan_on ? 1 : 0,
+             s_state->pump_enabled ? 1 : 0,
+             s_state->ai_enabled ? 1 : 0,
+             s_state->exhaust_pct,
+             s_state->display_brightness,
+             s_state->day_in_stage,
+             s_state->stage == GROW_STAGE_FLOWER ? "bluete" : "vegetation");
 }
 
 static void publish_discovery_one(const char *component, const char *object, const char *json)
@@ -297,6 +362,7 @@ static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         s_reconnect_at = 0;
         s_wifi_up = true;
         ESP_LOGI(TAG, "WLAN steht, Broker %s", CONFIG_GROW_MQTT_URI);
+        start_clock_sync();
         start_mqtt();
     }
 }
